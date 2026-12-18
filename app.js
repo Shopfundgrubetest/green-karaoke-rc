@@ -454,10 +454,12 @@ function syncLyrics() {
   const state=lyricRenderState(time);
   const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,time-lyricsOffsetSeconds));
   const byLine=new Map(states.map(s=>[s.lineIndex,s]));
+  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),states.length?states[states.length-1].lineIndex:-1,1.8);
   const rows=box.querySelectorAll("[data-index]");
   rows.forEach((row,i)=>{
     const rowState=byLine.get(i);
     row.classList.toggle("active",!!rowState);
+    row.classList.toggle("upcoming",!!preview&&preview.index===i);
     row.querySelectorAll("[data-word-index]").forEach((span,j)=>{
       const active=!!rowState&&j===rowState.wordIndex;
       const done=!!rowState&&rowState.wordIndex>=0&&j<rowState.wordIndex;
@@ -470,6 +472,10 @@ function syncLyrics() {
   const diagnostic=$("wordSyncDiagnostic");
   if(diagnostic){const mic=micStream?.getAudioTracks().find(t=>t.readyState==="live");const mixed=audioMixDestination?.stream?.getAudioTracks?.()||[];const tracks=recordingStream?.getTracks?.()||[];const file=recordingExportFile;diagnostic.textContent="Sorgente: "+activeMusicSource+" · tempo: "+time.toFixed(2)+" s · riga: "+(state.lineIndex+1)+" · parola: "+(state.word?.text?.trim()||"—")+" · sync: "+state.mode+" · offset: "+lyricsOffsetSeconds.toFixed(2)+" s · AudioContext: "+(audioContext?.state||"non attivo")+" · mic: "+(mic?"attivo":"non attivo")+" · mixer: "+mixed.length+" tracce · recorder: "+(recorder?.state||"inattivo")+" · stream: "+tracks.length+" tracce · file: "+(file?file.size+" byte / "+file.type:"non finalizzato");}
 }
+function nextLyricPreview(time,afterIndex,leadSeconds=1.8){
+ const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time&&line.time-time<=leadSeconds);
+ return index>=0?{index,line:lyrics[index]}:null;
+}
 function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds))){
  const stage=$("stageLyrics");if(!stage)return;stage.replaceChildren();
  states.forEach(item=>{
@@ -479,8 +485,9 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
   else row.textContent=line.text||"";
   stage.append(row);
  });
- const last=states[states.length-1],upcoming=last?lyrics.slice(last.lineIndex+1).find(line=>line.time>currentMusicTime()-lyricsOffsetSeconds):null;
- if(upcoming){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=upcoming.text||"";stage.append(next);}
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
+ const preview=nextLyricPreview(time,last?last.lineIndex:-1,1.8);
+ if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
 }
 
 window.setInterval(syncLyrics, 50);
@@ -582,7 +589,8 @@ const tropicalScenes = [
   { sky1:"#f8a6a0",sky2:"#b85c78",sea:"#174e68",sand:"#94634f",sun:"#ffe4a2",cloud:"#ffd1c7" },
   { sky1:"#ffcf82",sky2:"#db7657",sea:"#236b70",sand:"#c18a59",sun:"#fff3c4",cloud:"#ffe6bd" },
   { sky1:"#a98bb8",sky2:"#e97866",sea:"#163e59",sand:"#76505a",sun:"#ffe2a4",cloud:"#eac5d0" },
-  { sky1:"#7fc4c2",sky2:"#e58c73",sea:"#14566a",sand:"#d6a16d",sun:"#fff1c2",cloud:"#e4f2e7" }
+  { sky1:"#7fc4c2",sky2:"#e58c73",sea:"#14566a",sand:"#d6a16d",sun:"#fff1c2",cloud:"#e4f2e7" },
+  { sky1:"#526f9c",sky2:"#e58c9b",sea:"#123f62",sand:"#c58b73",sun:"#fff0c9",cloud:"#e6d8f2" }
 ];
 
 function drawPalm(ctx,x,y,scale,sway) {
@@ -639,8 +647,8 @@ function drawStageLyrics(ctx,w,h) {
  const visible=allRows.slice(-4),boxHeight=visible.length*lineHeight+Math.round(h*.025),top=h*.95-boxHeight;
  ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
  visible.forEach((items,ri)=>{let x=w*.07;const y=top+lineHeight*(ri+.5)+Math.round(h*.012);items.forEach(item=>{ctx.fillStyle=item.color;ctx.fillText(item.text,x,y);x+=item.width;});});
- const last=states[states.length-1],upcoming=last?lyrics.slice(last.lineIndex+1).find(line=>line.time>time):null;
- if(upcoming){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.fillText(upcoming.text||"",w/2,top-Math.round(fontSize*.65),maxWidth);}
+ const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1,1.8);
+ if(preview){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="rgba(255,255,255,.88)";ctx.textAlign="center";ctx.fillText(preview.line.text||"",w/2,top-Math.round(fontSize*.72),maxWidth);}
  ctx.restore();
 }
 
@@ -690,6 +698,12 @@ function drawKaraokeFrame(now=performance.now()) {
   // Non dipendere da requestVideoFrameCallback: Safari può sospenderlo quando
   // il video sorgente è volutamente invisibile/off-screen. Il loop RAF mantiene
   // il canvas di registrazione aggiornato anche senza anteprima visibile.
+  if(backgroundEnabled&&selfieSegmenter&&preview&&preview.readyState>=2&&!segmentationBusy&&now-lastSegmentationAt>=120){
+    segmentationBusy=true;lastSegmentationAt=now;
+    Promise.resolve(selfieSegmenter.send({image:preview}))
+      .catch(error=>{if(!drawKaraokeFrame.segmentationWarning){status("backgroundStatus","Ritaglio soggetto in ripristino: "+error.message);drawKaraokeFrame.segmentationWarning=true;}})
+      .finally(()=>{segmentationBusy=false;});
+  }
   if(now-lastCanvasFrameAt >= 1000/30){
     lastCanvasFrameAt=now;
     try {
@@ -735,7 +749,7 @@ async function prepareTropicalBackground() {
   }
   if(!personCanvas){personCanvas=document.createElement("canvas");personCanvas.width=720;personCanvas.height=1280;personContext=personCanvas.getContext("2d");}
   backgroundSceneStart=performance.now();backgroundSceneIndex=0;
-  status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 18 secondi, anche durante la registrazione.");
+  status("backgroundStatus","Ritaglio persona pronto. Sei scene tropicali animate si alternano ogni 18 secondi, anche durante la registrazione.");
 }
 $("tropicalBackground")?.addEventListener("change",async event=>{
   backgroundEnabled=event.target.checked;

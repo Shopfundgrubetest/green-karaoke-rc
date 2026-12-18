@@ -108,3 +108,24 @@ test("baseline audio/video engine remains present and WebM is not renamed MP4",(
  assert.match(app,/recordingExportFile/);
  assert.doesNotMatch(app,/\.webm["']\s*;?\s*\/\/\s*mp4/);
 });
+
+test("the upcoming phrase is always rendered below the current phrase without an arbitrary lead window",()=>{
+ const i=app.indexOf("function nextLyricPreview"),j=app.indexOf("function updateStageLyrics",i),fn=app.slice(i,j);
+ assert.match(fn,/line\.time>time/);
+ assert.doesNotMatch(fn,/leadSeconds|time\s*-\s*line\.time|line\.time\s*-\s*time\s*<=/);
+ assert.match(app,/stage-lyric-current/);assert.match(app,/stage-lyric-upcoming/);
+});
+test("recorded canvas draws current and upcoming lyrics inside one translucent stage box",()=>{
+ const i=app.indexOf("function drawStageLyrics"),j=app.indexOf("function renderCompositedFrame",i),fn=app.slice(i,j);
+ assert.match(fn,/rgba\(0,0,0,\.72\)/);assert.match(fn,/nextLyricPreview\(time,currentIndex\)/);assert.match(fn,/fillText\(nextText/);
+});
+test("main screen removes advanced panel and duplicate legacy controls",()=>{
+ assert.doesNotMatch(html,/advanced-tools|Opzioni avanzate|wordEditSelect|syncLearnStart/);
+ for(const id of ["stageStartMusic","stagePauseMusic","stageRecordStop","stageRecordExport","startCamera","stopCamera","tropicalBackground","stageLyrics","searchLyrics"])
+  assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id);
+ assert.doesNotMatch(html,/id="karaokeStart"|id="karaokePause"|id="karaokeStop"|id="recordExport"/);
+});
+test("hidden parser nodes remain available without a lower visible lyrics panel",()=>{
+ assert.match(html,/<textarea id="lyricsText"><\/textarea>/);assert.match(html,/<div id="lyricsDisplay"><\/div>/);
+ assert.doesNotMatch(app,/lyricsBox\.scrollIntoView/);
+});

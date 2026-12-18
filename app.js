@@ -261,6 +261,18 @@ async function autoLoadSyncedLyrics() {
     const headers = { "X-User-Agent": "GREEN-KARAOKE/0.6.7 (https://github.com/Shopfundgrubetest/green-karaoke)" };
     let targetDuration = currentMusicDuration();
 
+    // Per ogni base YouTube aspetta la durata reale prima di associare un testo:
+    // senza durata non è possibile distinguere versioni karaoke con tempi diversi.
+    if (activeMusicSource === "youtube" && !(targetDuration > 0)) {
+      for (let attempt = 0; attempt < 15 && !(targetDuration > 0); attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 200));
+        targetDuration = currentMusicDuration();
+      }
+      if (!(targetDuration > 0)) {
+        throw new Error("YouTube non ha fornito la durata della base: non carico un testo che potrebbe appartenere a un’altra versione.");
+      }
+    }
+
     // YouTube può notificare PLAYING prima che getDuration() sia valorizzato.
     // Attendi brevemente la durata reale: LRCLIB abbina i brani con tolleranza di ±2 s.
     if (isRossettoKaraoke || isAdessoTuKaraoke) {

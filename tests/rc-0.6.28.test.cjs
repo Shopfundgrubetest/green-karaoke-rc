@@ -1,4 +1,5 @@
 const test = require("node:test");
+const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const engine = require("../lyrics-engine.js");
@@ -76,4 +77,55 @@ test("service worker bypasses cross-origin API fetches and safely handles offlin
  assert.match(sw,/request\.mode==="navigate"/);
  assert.match(sw,/caches\.match\("\.\/index\.html"\)/);
  assert.match(sw,/green-karaoke-131/);
+});
+
+test("lyrics search button invokes internal timed lookup, not Google navigation",()=>{
+ const start=app.indexOf('click("searchLyrics"');
+ const end=app.indexOf('function extractYouTubeId',start);
+ const handler=app.slice(start,end);
+ assert.match(handler,/currentMusicDuration\(\) > 0/);
+ assert.match(handler,/await autoLoadSyncedLyrics\(\)/);
+ assert.doesNotMatch(handler,/google\.com\/search/);
+});
+
+test("service worker does not intercept cross-origin requests",()=>{
+ const listeners={};
+ const fakeSelf={location:{origin:"https://example.test"},addEventListener:(name,fn)=>listeners[name]=fn};
+ vm.runInNewContext(sw,{self:fakeSelf,URL,Response,caches:{},fetch});
+ let handled=false;
+ listeners.fetch({request:{method:"GET",url:"https://lrclib.net/api/search?q=test",headers:new Headers()},respondWith(){handled=true;}});
+ assert.equal(handled,false);
+});
+
+test("service worker returns a resolved 503 instead of rejecting respondWith on offline cache miss",async()=>{
+ const listeners={};
+ const store=new Map();
+ const cache={
+  addAll:async()=>{},
+  match:async key=>store.get(typeof key==="string"?key:key.url),
+  put:async(key,value)=>store.set(typeof key==="string"?key:key.url,value)
+ };
+ const fakeCaches={open:async()=>cache,keys:async()=>[],delete:async()=>true};
+ const fakeSelf={location:{origin:"https://example.test"},clients:{claim:async()=>{}},skipWaiting:async()=>{},addEventListener:(name,fn)=>listeners[name]=fn};
+ vm.runInNewContext(sw,{self:fakeSelf,URL,Response,Headers,caches:fakeCaches,fetch:async()=>{throw new TypeError("Load failed");}});
+ let responsePromise;
+ listeners.fetch({request:{method:"GET",url:"https://example.test/missing.js",mode:"cors",headers:new Headers()},respondWith:p=>responsePromise=p});
+ const response=await responsePromise;
+ assert.equal(response.status,503);
+ assert.match(await response.text(),/Risorsa non disponibile/);
+});
+
+test("service worker prefers network and falls back to cached app shell offline",async()=>{
+ const listeners={},store=new Map();
+ const shell=new Response("<html>cached</html>",{status:200});
+ store.set("./index.html",shell);
+ const cache={match:async key=>store.get(typeof key==="string"?key:key.url),put:async(key,value)=>store.set(typeof key==="string"?key:key.url,value)};
+ const fakeCaches={open:async()=>cache};
+ const fakeSelf={location:{origin:"https://example.test"},addEventListener:(name,fn)=>listeners[name]=fn};
+ vm.runInNewContext(sw,{self:fakeSelf,URL,Response,Headers,caches:fakeCaches,fetch:async()=>{throw new TypeError("offline");}});
+ let responsePromise;
+ listeners.fetch({request:{method:"GET",url:"https://example.test/",mode:"navigate",headers:new Headers()},respondWith:p=>responsePromise=p});
+ const response=await responsePromise;
+ assert.equal(response.status,200);
+ assert.match(await response.text(),/cached/);
 });

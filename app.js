@@ -388,14 +388,14 @@ async function autoLoadSyncedLyrics() {
           break;
         }
         if (provider.name === "LRCLIB" && Array.isArray(results)) {
-          const variants = [...new Set([identity.title || query, String(query).split(/\\s+[–—-]\\s+/).slice(-1)[0]])]
+          const variants = [...new Set([identity.title || query, String(query).split(/\s+[–—-]\s+/).slice(-1)[0]])]
             .map(normalizeTrackText).filter(Boolean);
           plainFallback = results.find(item => {
             if (typeof item?.plainLyrics !== "string" || !item.plainLyrics.trim()) return false;
             const title = normalizeTrackText(item.trackName);
             return variants.some(variant => {
-              const a=variant.split(/\\s+/).filter(token=>token.length>1);
-              const b=title.split(/\\s+/).filter(token=>token.length>1);
+              const a=variant.split(/\s+/).filter(token=>token.length>1);
+              const b=title.split(/\s+/).filter(token=>token.length>1);
               const matched=a.filter(token=>b.includes(token)).length;
               return matched>0 && matched/Math.max(a.length,b.length)>=0.5 && matched/a.length>=0.5;
             });

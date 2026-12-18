@@ -1,0 +1,37 @@
+name: Deploy GREEN KARAOKE RC preview
+
+on:
+  push:
+    branches:
+      - "recovery/0.6.26-rc-tropical-sync"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "green-karaoke-rc-preview-pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout RC recovery branch
+        uses: actions/checkout@v4
+        with:
+          ref: recovery/0.6.26-rc-tropical-sync
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload RC preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+      - name: Deploy RC preview
+        id: deployment
+        uses: actions/deploy-pages@v5

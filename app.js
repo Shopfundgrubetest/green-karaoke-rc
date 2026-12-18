@@ -352,6 +352,9 @@ async function autoLoadSyncedLyrics() {
     ];
     let chosen = null;
     let chosenProvider = "";
+    let chosenParsed = null;
+    let chosenCoverage = null;
+    let bestPartial = null;
     let plainFallback = null;
     let lastProviderError = "";
 
@@ -370,11 +373,28 @@ async function autoLoadSyncedLyrics() {
         }
         const results = await response.json();
         const ranked = rankTimedLyrics(results, (value("lyricsSearch") || songQuery()) ? query : (identity.title || query), targetDuration);
-        if (ranked.length) {
-          chosen = ranked[0].item;
-          chosenProvider = provider.name;
-          break;
+        for (const candidate of ranked) {
+          const item = candidate.item;
+          const wordTimed = item.hasWordSync === true || item.karalyr?.has_word_timing === true;
+          const payload = wordTimed && typeof item.lyricsfile === "string" && item.lyricsfile.trim()
+            ? item.lyricsfile : item.syncedLyrics;
+          if (typeof payload !== "string" || !payload.trim()) continue;
+          let parsedCandidate;
+          try { parsedCandidate = parseLyricsDocument(payload); } catch (error) { continue; }
+          const coverage = window.GreenLyricsEngine.assessCoverage(parsedCandidate.lines, targetDuration);
+          if (coverage.status === "COMPLETO") {
+            const quality = candidate.score + coverage.score;
+            if (!chosen || quality > chosen._quality) {
+              chosen = {...item, _quality:quality};
+              chosenProvider = provider.name;
+              chosenParsed = parsedCandidate;
+              chosenCoverage = coverage;
+            }
+          } else if (!bestPartial || coverage.score > bestPartial.coverage.score) {
+            bestPartial = {provider:provider.name,item,parsed:parsedCandidate,coverage};
+          }
         }
+        if (chosen && chosenProvider === provider.name) break;
         if (provider.name === "LRCLIB" && Array.isArray(results)) {
           const variants = [...new Set([identity.title || query, String(query).split(/\s+[–—-]\s+/).slice(-1)[0]])]
             .map(normalizeTrackText).filter(Boolean);
@@ -395,6 +415,12 @@ async function autoLoadSyncedLyrics() {
       }
     }
 
+    if (!chosen && bestPartial) {
+      throw new Error("Testo temporizzato parziale da " + bestPartial.provider + ": " +
+        bestPartial.coverage.lineCount + " righe, da " + bestPartial.coverage.first.toFixed(1) +
+        " s a " + bestPartial.coverage.last.toFixed(1) + " s su " + targetDuration.toFixed(1) +
+        " s. Nessuna fonte ha fornito copertura completa.");
+    }
     if (!chosen && plainFallback) {
       if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
       $("lyricsText").value = plainFallback.plainLyrics;
@@ -419,9 +445,10 @@ async function autoLoadSyncedLyrics() {
     if (typeof payload !== "string" || !payload.trim()) {
       throw new Error("Il servizio ha trovato il brano ma non ha restituito tempi di sincronizzazione utilizzabili.");
     }
-    const parsed = parseLyricsDocument(payload);
-    if (!parsed.lines?.length || parsed.lines.length < 2) {
-      throw new Error("Il testo ricevuto non contiene abbastanza righe temporizzate per il karaoke.");
+    const parsed = chosenParsed || parseLyricsDocument(payload);
+    const verifiedCoverage = chosenCoverage || window.GreenLyricsEngine.assessCoverage(parsed.lines, targetDuration);
+    if (verifiedCoverage.status !== "COMPLETO") {
+      throw new Error("Testo non completo: " + verifiedCoverage.status + " (" + verifiedCoverage.reason + ").");
     }
 
     lyricsSourceDuration = Number(chosen.duration) || 0;
@@ -430,9 +457,10 @@ async function autoLoadSyncedLyrics() {
     autoSyncedTrackKey = key;
     renderLyrics();
     const hasWords = parsed.lines.some(line => line.words?.length);
-    status("karaokeStatus", hasWords
-      ? "Testo trovato da " + chosenProvider + ": sincronizzazione parola per parola. Controlla la prova sulla base reale."
-      : "Testo trovato da " + chosenProvider + ": sincronizzazione per frase. La frase successiva appare in anteprima.");
+    status("karaokeStatus", "Testo completo da " + chosenProvider + ": " + parsed.lines.length +
+      " righe, " + verifiedCoverage.first.toFixed(1) + "–" + verifiedCoverage.last.toFixed(1) +
+      " s su " + targetDuration.toFixed(1) + " s. " + (hasWords
+      ? "Sincronizzazione parola per parola." : "Sincronizzazione per frase."));
     return true;
   } catch (error) {
     if (lookupToken === autoSyncLookupToken && requestVideoId === videoId) {

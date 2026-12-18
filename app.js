@@ -236,120 +236,137 @@ function normalizeTrackText(text) {
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function trackSearchQuery() {
-  const supplied = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
-  if (supplied) return supplied;
-  // Se l’utente incolla soltanto il link, usa il titolo restituito dal player YouTube.
-  // Elimina le etichette tipiche delle basi karaoke prima della ricerca LRCLIB.
-  let title = "";
-  try { title = yt?.getVideoData?.()?.title || ""; } catch (error) {}
-  return title.replace(/\b(karaoke|instrumental|backing track|lyrics|official video|official audio)\b/gi, " ")
-    .replace(/[\[\]()]/g, " ").replace(/\s+/g, " ").trim();
+function youtubeLyricsIdentity() {
+  let data = {};
+  try { data = yt?.getVideoData?.() || {}; } catch (error) {}
+  const rawTitle = String(data.title || "");
+  const title = rawTitle
+    .replace(/\\[[^\\]]*(?:karaoke|instrumental|lyrics|backing track)[^\\]]*\\]/gi, " ")
+    .replace(/\\([^)]*(?:karaoke|instrumental|lyrics|backing track)[^)]*\\)/gi, " ")
+    .replace(/\\b(?:official\\s+)?(?:karaoke(?:\\s+(?:version|track))?|instrumental(?:\\s+(?:version|track))?|backing\\s+track|sing[\\s-]?along|lyrics\\s+video|with\\s+lyrics)\\b/gi, " ")
+    .replace(/\\s+/g, " ").replace(/^[-–—|: ]+|[-–—|: ]+$/g, "").trim();
+  const author = String(data.author || "").trim();
+  return { title, author, search: [title, author].filter(Boolean).join(" ").trim() };
 }
-
+function trackSearchQuery() {
+  const typed = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\\.[a-z0-9]+$/i, "");
+  if (typed) return typed;
+  return youtubeLyricsIdentity().search;
+}
+function lyricsHasTimedContent(item) {
+  const wordFile = item?.hasWordSync === true && typeof item.lyricsfile === "string" && item.lyricsfile.trim();
+  const lrc = typeof item?.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 2;
+  return !!wordFile || !!lrc;
+}
+function rankTimedLyrics(items, query, duration) {
+  const tokens = normalizeTrackText(query).split(/\\s+/).filter(token => token.length > 1);
+  return (Array.isArray(items) ? items : []).filter(item => {
+    const itemDuration = Number(item?.duration);
+    return lyricsHasTimedContent(item) && Number.isFinite(itemDuration) &&
+      Math.abs(itemDuration - duration) <= 2 && normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName);
+  }).map(item => {
+    const title = normalizeTrackText(item.trackName);
+    const artist = normalizeTrackText(item.artistName);
+    const combined = title + " " + artist;
+    const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length / tokens.length : 0;
+    const titleOverlap = tokens.length ? tokens.filter(token => title.includes(token)).length / tokens.length : 0;
+    const durationDifference = Math.abs(Number(item.duration) - duration);
+    const wordSync = item.hasWordSync === true || item.karalyr?.has_word_timing === true;
+    return { item, score: overlap + titleOverlap * 0.8 + (durationDifference < 0.5 ? 0.5 : 0) + (wordSync ? 1.2 : 0) };
+  }).sort((a,b) => b.score - a.score);
+}
 async function autoLoadSyncedLyrics() {
-  const isRossettoKaraoke = videoId === "jYcZips85XQ";
-  const isAdessoTuKaraoke = videoId === "FT2BHcXpajE";
-  const query = isRossettoKaraoke ? "Rossetto e caffe Sal Da Vinci" : isAdessoTuKaraoke ? "Adesso tu Eros Ramazzotti" : trackSearchQuery();
+  const identity = youtubeLyricsIdentity();
+  const query = trackSearchQuery();
   if (!query || autoSyncLookupInProgress) return false;
   const key = (videoId || query).toLowerCase();
   if (autoSyncedTrackKey === key && lyrics.length) return true;
   autoSyncLookupInProgress = true;
-  status("karaokeStatus", "Verifico la durata del brano e cerco il testo sincronizzato corretto …");
+  status("karaokeStatus", "Cerco il testo karaoke sincronizzato e verifico titolo, interprete e durata …");
   try {
-    let results = [];
-    const headers = { "X-User-Agent": "GREEN-KARAOKE/0.6.7 (https://github.com/Shopfundgrubetest/green-karaoke)" };
     let targetDuration = currentMusicDuration();
-
-    // Per ogni base YouTube aspetta la durata reale prima di associare un testo:
-    // senza durata non è possibile distinguere versioni karaoke con tempi diversi.
     if (activeMusicSource === "youtube" && !(targetDuration > 0)) {
-      for (let attempt = 0; attempt < 15 && !(targetDuration > 0); attempt++) {
+      for (let attempt = 0; attempt < 20 && !(targetDuration > 0); attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 200));
         targetDuration = currentMusicDuration();
       }
-      if (!(targetDuration > 0)) {
-        throw new Error("YouTube non ha fornito la durata della base: non carico un testo che potrebbe appartenere a un’altra versione.");
+    }
+    if (!(targetDuration > 0)) {
+      throw new Error("Non riesco ancora a leggere la durata reale della base. Avvia il brano e riprova.");
+    }
+
+    const headers = {
+      "X-User-Agent": "GREEN-KARAOKE/0.6.22 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
+      "X-Karalyr-Client": "green-karaoke/0.6.22"
+    };
+    const searchQuery = [query, identity.author && !normalizeTrackText(query).includes(normalizeTrackText(identity.author)) ? identity.author : ""]
+      .filter(Boolean).join(" ").trim();
+    const providers = [
+      { name: "Karalyr", base: "https://karalyr.com/api/search?q=" },
+      { name: "LRCLIB", base: "https://lrclib.net/api/search?q=" }
+    ];
+    let chosen = null;
+    let chosenProvider = "";
+    let lastProviderError = "";
+
+    for (let index = 0; index < providers.length; index++) {
+      const provider = providers[index];
+      try {
+        if (index > 0) await new Promise(resolve => window.setTimeout(resolve, 300));
+        const response = await fetch(provider.base + encodeURIComponent(searchQuery), { headers });
+        if (!response.ok) {
+          if (response.status === 429) {
+            const retry = response.headers?.get?.("Retry-After");
+            throw new Error("Servizio " + provider.name + " temporaneamente limitato." + (retry ? " Riprova tra " + retry + " secondi." : " Riprova più tardi."));
+          }
+          if (response.status >= 500) throw new Error("Servizio " + provider.name + " temporaneamente non disponibile.");
+          continue;
+        }
+        const results = await response.json();
+        const ranked = rankTimedLyrics(results, searchQuery, targetDuration);
+        if (ranked.length && ranked[0].score >= 0.45) {
+          chosen = ranked[0].item;
+          chosenProvider = provider.name;
+          break;
+        }
+      } catch (providerError) {
+        lastProviderError = providerError.message || "";
+        if (/temporaneamente limitato|temporaneamente non disponibile/.test(lastProviderError)) continue;
       }
     }
 
-    // YouTube può notificare PLAYING prima che getDuration() sia valorizzato.
-    // Attendi brevemente la durata reale: LRCLIB abbina i brani con tolleranza di ±2 s.
-    if (isRossettoKaraoke || isAdessoTuKaraoke) {
-      for (let attempt = 0; attempt < 15 && !(targetDuration > 0); attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 200));
-        targetDuration = currentMusicDuration();
-      }
-      if (!(targetDuration > 0)) {
-        throw new Error("YouTube non ha ancora fornito la durata del video. Avvia nuovamente il brano per riprovare.");
-      }
-      const params = new URLSearchParams({
-        track_name: "Rossetto e caffè",
-        artist_name: "Sal Da Vinci",
-        duration: String(Math.round(targetDuration))
-      });
-      const response = await fetch("https://lrclib.net/api/get?" + params.toString(), { headers });
-      if (!response.ok) {
-        throw new Error(response.status === 404
-          ? "Non esiste un testo LRC con durata compatibile con questa precisa versione karaoke. Non carico testi di un'altra registrazione per evitare anticipi."
-          : response.status === 429
-            ? "Servizio testi temporaneamente limitato. Riprova più tardi."
-            : "Non è stato possibile verificare il testo sincronizzato.");
-      }
-      const exact = await response.json();
-      if (normalizeTrackText(exact.trackName) !== "rossetto e caffe" ||
-          normalizeTrackText(exact.artistName) !== "sal da vinci" ||
-          typeof exact.syncedLyrics !== "string" ||
-          parseLrc(exact.syncedLyrics).length < 8 ||
-          Math.abs(Number(exact.duration) - targetDuration) > 2) {
-        throw new Error("Il testo trovato non supera il controllo di titolo, interprete e durata della registrazione.");
-      }
-      results = [exact];
-    } else {
-      const response = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(query), { headers });
-      if (!response.ok) throw new Error(response.status === 429 ? "Servizio testi temporaneamente limitato. Riprova più tardi." : "Nessun risultato sincronizzato disponibile al momento.");
-      results = await response.json();
-      if (!Array.isArray(results) || !results.length) throw new Error("Non ho trovato una versione con tempi di sincronizzazione disponibili.");
+    if (!chosen) {
+      throw new Error(lastProviderError || "Non ho trovato un testo sincronizzato che corrisponda alla durata di questa precisa base karaoke. Non carico testi non sincronizzati o di un'altra versione.");
     }
 
-    const tokens = normalizeTrackText(query).split(/\s+/).filter(token => token.length > 1);
-    const candidates = results.filter(item => {
-      const hasWordFile = item.hasWordSync === true && typeof item.lyricsfile === "string";
-      const hasTimedLrc = typeof item.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 1;
-      if (!hasWordFile && !hasTimedLrc) return false;
-      if (isAdessoTuKaraoke) return (hasWordFile || hasTimedLrc) && normalizeTrackText(item.trackName) === "adesso tu" && normalizeTrackText(item.artistName) === "eros ramazzotti" && targetDuration > 0 && Number.isFinite(Number(item.duration)) && Math.abs(Number(item.duration) - targetDuration) <= 2;
-      if (!isRossettoKaraoke) {
-        if ((hasWordFile || hasTimedLrc) && targetDuration > 0 && (!Number.isFinite(Number(item.duration)) || Math.abs(Number(item.duration) - targetDuration) > 2)) return false;
-        return true;
-      }
-      return normalizeTrackText(item.trackName) === "rossetto e caffe" &&
-        normalizeTrackText(item.artistName) === "sal da vinci" &&
-        Math.abs(Number(item.duration) - targetDuration) <= 2;
-    }).map(item => {
-      const combined = normalizeTrackText(item.trackName) + " " + normalizeTrackText(item.artistName);
-      const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length / tokens.length : 0;
-      const durationDifference = targetDuration > 0 && Number.isFinite(item.duration)
-        ? Math.abs(item.duration - targetDuration) : 0;
-      return { item, score: overlap + (durationDifference === 0 ? 0.35 : 0) + (item.hasWordSync === true ? 1 : 0) };
-    }).sort((x, y) => y.score - x.score);
-
-    if (!candidates.length || (!isRossettoKaraoke && !isAdessoTuKaraoke && candidates[0].score < 0.25)) {
-      throw new Error(isAdessoTuKaraoke ? "Nessun testo sincronizzato verificato per questa precisa base karaoke (titolo, interprete e durata entro 2 secondi). Non applico tempi di un'altra registrazione." : "Nessuna corrispondenza affidabile con testi sincronizzati trovata.");
+    const durationDifference = Math.abs(Number(chosen.duration) - targetDuration);
+    if (durationDifference > 2) {
+      throw new Error("Il testo trovato appartiene a una versione con durata diversa: non applico una sincronizzazione potenzialmente sbagliata.");
     }
-    const chosen = candidates[0].item;
-    lyricsSourceDuration = Number(chosen.duration) || 0;
-    // LRCLIB word-sync vive nel Lyricsfile, non nel campo legacy syncedLyrics.
-    // Preferisci il Lyricsfile solo quando il flag ufficiale hasWordSync lo conferma.
-    $("lyricsText").value = chosen.hasWordSync === true && typeof chosen.lyricsfile === "string"
+    const wordTimed = chosen.hasWordSync === true || chosen.karalyr?.has_word_timing === true;
+    const payload = wordTimed && typeof chosen.lyricsfile === "string" && chosen.lyricsfile.trim()
       ? chosen.lyricsfile
-      : (chosen.syncedLyrics || chosen.plainLyrics || "");
-    if ($("lyricsName")) $("lyricsName").textContent = "Testo sincronizzato verificato: " + chosen.artistName + " – " + chosen.trackName;
+      : chosen.syncedLyrics;
+    if (typeof payload !== "string" || !payload.trim()) {
+      throw new Error("Il servizio ha trovato il brano ma non ha restituito tempi di sincronizzazione utilizzabili.");
+    }
+    const parsed = parseLyricsDocument(payload);
+    if (!parsed.lines?.length || parsed.lines.length < 2) {
+      throw new Error("Il testo ricevuto non contiene abbastanza righe temporizzate per il karaoke.");
+    }
+
+    lyricsSourceDuration = Number(chosen.duration) || 0;
+    $("lyricsText").value = payload;
+    if ($("lyricsName")) $("lyricsName").textContent = "Testo verificato: " + chosen.artistName + " – " + chosen.trackName + " (" + chosenProvider + ")";
     autoSyncedTrackKey = key;
     renderLyrics();
-    status("karaokeStatus", chosen.hasWordSync === true ? "Testo LRCLIB con sincronizzazione parola per parola verificato." : typeof chosen.syncedLyrics === "string" ? "Testo LRCLIB sincronizzato per riga. Nessun timestamp parola disponibile." : "Testo LRCLIB non sincronizzato: serve allineamento o importazione temporizzata.");
+    const hasWords = parsed.lines.some(line => line.words?.length);
+    status("karaokeStatus", hasWords
+      ? "Testo trovato da " + chosenProvider + ": sincronizzazione parola per parola. Controlla la prova sulla base reale."
+      : "Testo trovato da " + chosenProvider + ": sincronizzazione per frase. La frase successiva appare in anteprima.");
     return true;
   } catch (error) {
-    status("karaokeStatus", error.message);
+    status("karaokeStatus", error.message || "Ricerca automatica del testo non riuscita.");
     return false;
   } finally {
     autoSyncLookupInProgress = false;

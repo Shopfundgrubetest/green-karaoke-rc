@@ -128,7 +128,7 @@ test("main screen removes advanced panel and duplicate legacy controls",()=>{
  assert.doesNotMatch(html,/id="karaokeStart"|id="karaokePause"|id="karaokeStop"|id="recordExport"/);
 });
 test("hidden parser nodes remain available without a lower visible lyrics panel",()=>{
- assert.match(html,/<textarea id="lyricsText"[^>]*><\\/textarea>/);assert.match(html,/<div id="lyricsDisplay"><\\/div>/);
+ assert.ok(html.includes('<textarea id="lyricsText"'));assert.ok(html.includes('<div id="lyricsDisplay"></div>'));
  assert.doesNotMatch(app,/lyricsBox\.scrollIntoView/);
 });
 

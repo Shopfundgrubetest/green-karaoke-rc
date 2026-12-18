@@ -14,7 +14,7 @@ label{display:block;font-weight:750;margin-top:10px}
 .youtube-stage-slot .youtube-player{width:100%;height:100%;aspect-ratio:auto;border-radius:0;padding:0}
 .youtube-stage-slot .youtube-player iframe{display:block;width:100%;height:100%}
 .stage-person-layer{z-index:2;pointer-events:none}
-.stage-lyrics{position:absolute;z-index:3;left:5%;right:5%;bottom:5%;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.48);color:#fff;text-align:center;font-size:clamp(15px,4vw,22px);font-weight:850;text-shadow:0 2px 5px #000;min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.stage-lyrics{position:absolute;z-index:3;left:5%;right:5%;bottom:5%;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.58);color:#fff;text-align:center;font-size:clamp(15px,4vw,22px);font-weight:850;text-shadow:0 2px 5px #000;min-height:4.6em;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.55em}.stage-lyric-current{order:1;color:#fff;font-size:1.12em;line-height:1.25}.stage-lyric-upcoming{order:2;color:#b9f5d5;font-size:.88em;line-height:1.25;opacity:.92}.stage-lyric-word.word-active{color:#25cf83}.stage-lyric-word.word-done{color:#d6f8e6}
 .stage-placeholder{padding:12px;color:#fff;text-align:center;font-size:13px}
 .stage-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 body.stage-fullscreen{overflow:hidden}

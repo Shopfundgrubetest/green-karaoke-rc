@@ -117,7 +117,7 @@ test("the upcoming phrase is always rendered below the current phrase without an
 });
 test("recorded canvas draws current and upcoming lyrics inside one translucent stage box",()=>{
  const i=app.indexOf("function drawStageLyrics"),j=app.indexOf("function renderCompositedFrame",i),fn=app.slice(i,j);
- assert.match(fn,/rgba\(0,0,0,\.72\)/);assert.match(fn,/nextLyricPreview\(time,currentIndex\)/);assert.match(fn,/fillText\(nextText/);
+ assert.match(fn,/rgba\(0,0,0,\.72\)/);assert.match(fn,/nextLyricPreview\(time,currentIndex\)/);assert.match(fn,/nextRows\.forEach/);
 });
 test("main screen removes advanced panel and duplicate legacy controls",()=>{
  assert.doesNotMatch(html,/advanced-tools|Opzioni avanzate|wordEditSelect|syncLearnStart/);

@@ -264,9 +264,11 @@ async function autoLoadSyncedLyrics() {
       if (!(targetDuration > 0)) {
         throw new Error("YouTube non ha ancora fornito la durata del video. Avvia nuovamente il brano per riprovare.");
       }
+      const expectedTrack = isAdessoTuKaraoke ? "Adesso tu" : "Rossetto e caffè";
+      const expectedArtist = isAdessoTuKaraoke ? "Eros Ramazzotti" : "Sal Da Vinci";
       const params = new URLSearchParams({
-        track_name: "Rossetto e caffè",
-        artist_name: "Sal Da Vinci",
+        track_name: expectedTrack,
+        artist_name: expectedArtist,
         duration: String(Math.round(targetDuration))
       });
       const response = await fetch("https://lrclib.net/api/get?" + params.toString(), { headers });
@@ -278,8 +280,8 @@ async function autoLoadSyncedLyrics() {
             : "Non è stato possibile verificare il testo sincronizzato.");
       }
       const exact = await response.json();
-      if (normalizeTrackText(exact.trackName) !== "rossetto e caffe" ||
-          normalizeTrackText(exact.artistName) !== "sal da vinci" ||
+      if (normalizeTrackText(exact.trackName) !== normalizeTrackText(expectedTrack) ||
+          normalizeTrackText(exact.artistName) !== normalizeTrackText(expectedArtist) ||
           typeof exact.syncedLyrics !== "string" ||
           parseLrc(exact.syncedLyrics).length < 8 ||
           Math.abs(Number(exact.duration) - targetDuration) > 2) {

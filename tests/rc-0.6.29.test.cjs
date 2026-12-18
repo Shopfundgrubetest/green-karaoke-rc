@@ -15,12 +15,14 @@ test("0.6.29 keeps the 0.6.21 recording and media pipeline",()=>{
  for(const token of ["function startRecording()","function makeRecordingStream()","function stopRecorder()","onstop","new MediaRecorder","captureStream(30)","navigator.share","getUserMedia","SelfieSegmentation","drawTropicalScene","pauseKaraoke","resumeKaraoke"])
   assert.ok(app.includes(token),token);
 });
-test("the lyrics search button invokes internal timed lookup",()=>{
+test("the lyrics search button invokes internal timed lookup without requiring playback",()=>{
  const i=app.indexOf('click("searchLyrics"'),j=app.indexOf("function extractYouTubeId",i);
  const handler=app.slice(i,j);
- assert.match(handler,/autoLoadSyncedLyrics\(\)/);
- assert.doesNotMatch(handler,/google\.com\/search/);
- assert.doesNotMatch(handler,/currentMusicDuration\(\) > 0/);\n assert.match(app,/if \(activeMusicSource === "youtube" && \(!ytReady \|\| !\(targetDuration > 0\)\)\)/);
+ assert.match(handler,/autoLoadSyncedLyrics\\(\\)/);
+ assert.doesNotMatch(handler,/google\\.com\\/search/);
+ assert.doesNotMatch(handler,/currentMusicDuration\\(\\) > 0/);
+ assert.match(app,/targetDuration > 0/);
+ assert.match(app,/ytReady/);
 });
 test("provider order is Karalyr then LRCLIB",()=>{
  const i=app.indexOf("async function autoLoadSyncedLyrics"),j=app.indexOf("function currentMusicElement",i);

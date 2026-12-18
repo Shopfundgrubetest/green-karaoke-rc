@@ -131,15 +131,15 @@ function extractYouTubeId(rawUrl) {
 }
 
 function scheduleAutoLyricsRetry() {
-  if (autoLyricsRetryRunning || lyrics.length || !videoId) return;
+  if (autoLyricsRetryRunning || lyrics.length || plainLines.length || !videoId) return;
   autoLyricsRetryRunning = true;
   const token = ++autoLyricsRetryToken;
   (async () => {
     const waits = [0, 1800, 3500, 6500];
     for (let attempt = 0; attempt < waits.length; attempt++) {
-      if (token !== autoLyricsRetryToken || !videoId || lyrics.length) break;
+      if (token !== autoLyricsRetryToken || !videoId || lyrics.length || plainLines.length) break;
       if (waits[attempt]) await new Promise(resolve => window.setTimeout(resolve, waits[attempt]));
-      if (token !== autoLyricsRetryToken || !videoId || lyrics.length) break;
+      if (token !== autoLyricsRetryToken || !videoId || lyrics.length || plainLines.length) break;
       const loaded = await autoLoadSyncedLyrics();
       if (loaded || lyrics.length) break;
     }
@@ -175,7 +175,7 @@ function createYouTubePlayer(id) {
       },
       onStateChange: event => {
         syncLyrics();
-        if (event.data === 1 && !lyrics.length) scheduleAutoLyricsRetry();
+        if (event.data === 1 && !lyrics.length && !plainLines.length) scheduleAutoLyricsRetry();
       },
       onError: event => {
         status("karaokeStatus", "YouTube-Fehler. Bitte eine andere Karaoke-Version wählen.");
@@ -364,6 +364,7 @@ async function autoLoadSyncedLyrics() {
     ];
     let chosen = null;
     let chosenProvider = "";
+    let plainFallback = null;
     let lastProviderError = "";
 
     for (let index = 0; index < providers.length; index++) {
@@ -386,14 +387,36 @@ async function autoLoadSyncedLyrics() {
           chosenProvider = provider.name;
           break;
         }
+        if (provider.name === "LRCLIB" && Array.isArray(results)) {
+          const variants = [...new Set([identity.title || query, String(query).split(/\\s+[–—-]\\s+/).slice(-1)[0]])]
+            .map(normalizeTrackText).filter(Boolean);
+          plainFallback = results.find(item => {
+            if (typeof item?.plainLyrics !== "string" || !item.plainLyrics.trim()) return false;
+            const title = normalizeTrackText(item.trackName);
+            return variants.some(variant => {
+              const a=variant.split(/\\s+/).filter(token=>token.length>1);
+              const b=title.split(/\\s+/).filter(token=>token.length>1);
+              const matched=a.filter(token=>b.includes(token)).length;
+              return matched>0 && matched/Math.max(a.length,b.length)>=0.5 && matched/a.length>=0.5;
+            });
+          }) || plainFallback;
+        }
       } catch (providerError) {
         lastProviderError = providerError.message || "";
         if (/temporaneamente limitato|temporaneamente non disponibile/.test(lastProviderError)) continue;
       }
     }
 
+    if (!chosen && plainFallback) {
+      if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
+      $("lyricsText").value = plainFallback.plainLyrics;
+      autoSyncedTrackKey = key;
+      renderLyrics();
+      status("karaokeStatus","Ho trovato il testo, ma la fonte non fornisce timestamp. Testo mostrato senza sincronizzazione; importa un Enhanced LRC o Lyricsfile per la sincronizzazione.");
+      return true;
+    }
     if (!chosen) {
-      throw new Error(lastProviderError || "Non ho trovato un testo sincronizzato che corrisponda alla durata di questa precisa base karaoke. Non carico testi non sincronizzati o di un'altra versione.");
+      throw new Error(lastProviderError || "Testo sincronizzato non trovato per questa base. Puoi importare un Enhanced LRC o Lyricsfile nelle Opzioni avanzate.");
     }
 
     if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
@@ -583,7 +606,9 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
  if(!line&&!lyrics.length){
   const message=document.createElement("div");
   message.className="stage-lyric-upcoming";
-  message.textContent="Testo sincronizzato non trovato. Importa un file .LRC o Lyricsfile nelle Opzioni avanzate.";
+  message.textContent=plainLines.length
+   ?"TESTO SENZA TIMESTAMP · "+plainLines.slice(0,2).join(" / ")+" · importa Enhanced LRC o Lyricsfile per sincronizzare."
+   :"Testo sincronizzato non trovato. Importa un file .LRC o Lyricsfile nelle Opzioni avanzate.";
   stage.append(message);
  }
  if(line){

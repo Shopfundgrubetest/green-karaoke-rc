@@ -96,3 +96,39 @@ input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
 .lyrics [data-index].upcoming{color:#f5d98a!important;opacity:.98;font-weight:850;outline:1px solid rgba(245,217,138,.35);border-radius:8px;padding:3px 7px}
 .stage-control-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
 .stage-control-button:disabled{opacity:.45}
+
+/* RC 0.6.28 recovery: mobile-first, main controls and karaoke overlay */
+main{max-width:760px;padding:8px}
+header{padding:9px 12px;z-index:20}
+main>section{padding:12px;margin:8px 0;border-radius:16px}
+main>section:first-child{padding:12px}
+h1,h2{font-size:1.05rem;margin:0 0 8px}
+main>section:first-child>p:not(.status),main>section:first-child>.small{display:none}
+main>section:first-child>label{margin-top:4px;font-size:.82rem}
+input[type=url],input[type=text],select{padding:10px;margin:4px 0;font-size:15px}
+button{padding:10px 12px;margin:3px;font-size:13px;border-radius:11px}
+.filebox{padding:9px;margin:7px 0;border-radius:12px}
+.filebox .small{display:none}
+.compact-tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.compact-tools>b,.compact-tools>label,.compact-tools>input{grid-column:1/-1}
+.performance{padding:10px!important}
+.record-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:5px 0}
+.record-toolbar button{min-height:48px;padding:7px 3px;font-size:11px;margin:0}
+.stage-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.stage-actions button{flex:1 1 28%;min-width:0}
+.camera-source{display:none!important}
+.karaoke-stage{width:100%;max-width:420px;margin:6px auto 0;aspect-ratio:9/16}
+#stageLyrics{position:absolute;z-index:8;top:20%;bottom:auto;left:4%;right:4%;min-height:0;padding:12px 10px;background:rgba(0,0,0,.58);border:1px solid rgba(255,255,255,.22);border-radius:14px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center}
+.stage-lyric-line{display:block;width:100%;font-size:clamp(22px,6vw,34px);line-height:1.2;font-weight:900;text-align:center}
+.stage-lyric-upcoming{display:block;width:100%;font-size:clamp(17px,4.5vw,23px);line-height:1.2;color:#f5d98a;font-weight:800;text-align:center;opacity:.95}
+.stage-lyric-word.word-active{color:#25e889!important;text-shadow:0 0 12px rgba(37,232,137,.8)}
+.stage-lyric-word.word-done{color:#b6d5c7}
+#stageLyrics:empty:after{content:"Incolla il link e carica il testo sincronizzato";font-size:16px;color:#fff}
+.main-tools{display:block}
+.main-tools>section{padding:10px;margin:7px 0}
+.main-tools .native-file{position:absolute!important}
+.main-tools textarea{min-height:70px;max-height:110px;margin:6px 0}
+.main-tools .lyrics{min-height:44px;padding:8px}
+.effect-tools{display:none}
+.advanced-tools{display:none!important}
+footer{padding:8px;font-size:11px}

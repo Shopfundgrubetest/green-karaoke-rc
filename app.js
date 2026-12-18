@@ -3,7 +3,7 @@
 "use strict";
 
 /*
- * GREEN KARAOKE – Update 0.6.21 RC
+ * GREEN KARAOKE – Update 0.6.29 RC
  * Kamera + Mikrofon + Liedtext-Overlay + Aufnahme.
  * YouTube-Audio wird nicht direkt abgegriffen: Das Mikrofon nimmt den
  * Ton auf, der aus dem iPhone-Lautsprecher kommt.
@@ -100,14 +100,17 @@ click("searchOther", () => {
   navigate("https://www.google.com/search?q=" +
     encodeURIComponent(buildQuery("karaoke instrumental")));
 });
-click("searchLyrics", () => {
+click("searchLyrics", async () => {
   const query = value("lyricsSearch") || songQuery();
   if (!query) {
-    status("linkStatus", "Bitte zuerst Titel und Interpret eingeben.");
+    status("karaokeStatus", "Inserisci prima titolo e interprete.");
     return;
   }
-  navigate("https://www.google.com/search?q=" +
-    encodeURIComponent(query + " Liedtext lyrics"));
+  if (!(currentMusicDuration() > 0)) {
+    status("karaokeStatus", "Prima riconosci il brano e avvia la sorgente musicale: serve la durata reale per verificare la sincronizzazione.");
+    return;
+  }
+  await autoLoadSyncedLyrics();
 });
 
 function extractYouTubeId(rawUrl) {
@@ -777,9 +780,10 @@ function renderCompositedFrame(now) {
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   ctx.clearRect(0,0,w,h);
   if(backgroundEnabled){
-    const recordingActive = !!(recorder && recorder.state === "recording");
-    const elapsed = recordingActive && recordingStartedAt ? (now-recordingStartedAt)/1000 : (now-backgroundSceneStart)/1000;
-    const next = Math.floor(elapsed/18)%tropicalScenes.length;
+    // Il cambio scena segue esclusivamente il clock del brano: in pausa il
+    // tempo musicale resta fermo e le scene non avanzano.
+    const elapsed = activeMusicSource !== "none" ? Math.max(0, currentMusicTime()) : 0;
+    const next = Math.floor(elapsed/10)%tropicalScenes.length;
     if(next!==backgroundSceneIndex){backgroundSceneIndex=next;status("backgroundStatus","Scena "+(next+1)+" di "+tropicalScenes.length+" – il tramonto tropicale cambia automaticamente.");}
     // Lo sfondo viene disegnato direttamente nel canvas acquisito da MediaRecorder.
     drawTropicalScene(ctx,w,h,now,backgroundSceneIndex);

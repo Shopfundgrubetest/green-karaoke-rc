@@ -113,3 +113,5 @@ body.stage-fullscreen .camera-actions,body.stage-fullscreen .effects-control,bod
 .stage-control-bar{position:absolute!important;top:12px!important;left:10px!important;right:10px!important;bottom:auto!important;z-index:8!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;align-items:stretch!important}
 .stage-control-button{width:100%!important;min-width:0!important;white-space:normal!important;line-height:1.15!important;margin:0!important;padding:9px 5px!important}
 #stageLyrics{position:absolute!important;left:5%!important;right:5%!important;bottom:5%!important;z-index:7!important;min-height:88px!important}
+
+.lyrics-manual{margin-top:14px;padding:12px;border:1px solid #294438;border-radius:14px;background:#0e1b14}.lyrics-manual textarea{display:block;min-height:150px;resize:vertical}.lyrics-manual button{width:100%;margin:7px 0}

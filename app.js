@@ -368,15 +368,15 @@ async function autoLoadSyncedLyrics() {
     // titolo/interprete. La durata della traccia trovata viene usata per validare
     // la copertura del testo; se la base è già pronta, resta il controllo stretto.
 
-    const headers = {
-      "X-User-Agent": "GREEN-KARAOKE/0.6.25 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
-      "X-Karalyr-Client": "green-karaoke/0.6.25"
-    };
-    // L'autore YouTube è spesso il canale karaoke, non l'interprete del brano.
+    // Ogni servizio riceve soltanto il proprio header identificativo.
+    // Inviare gli header di entrambi i provider provoca preflight CORS inutili
+    // e può far fallire la ricerca su Safari anche se l'API è raggiungibile.
     const searchQuery = query.trim();
     const providers = [
-      { name: "Karalyr", base: "https://karalyr.com/api/search?q=" },
-      { name: "LRCLIB", base: "https://lrclib.net/api/search?q=" }
+      { name: "Karalyr", base: "https://karalyr.com/api/search?q=",
+        headers: {"X-Karalyr-Client":"green-karaoke/0.6.31"} },
+      { name: "LRCLIB", base: "https://lrclib.net/api/search?q=",
+        headers: {"X-User-Agent":"GREEN-KARAOKE/0.6.31 (https://github.com/Shopfundgrubetest/green-karaoke-rc)"} }
     ];
     let chosen = null;
     let chosenProvider = "";
@@ -390,7 +390,7 @@ async function autoLoadSyncedLyrics() {
       const provider = providers[index];
       try {
         if (index > 0) await new Promise(resolve => window.setTimeout(resolve, 300));
-        const response = await fetch(provider.base + encodeURIComponent(searchQuery), { headers });
+        const response = await fetch(provider.base + encodeURIComponent(searchQuery), { headers: provider.headers });
         if (!response.ok) {
           if (response.status === 429) {
             const retry = response.headers?.get?.("Retry-After");
@@ -671,6 +671,19 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
  if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
  if(!stage.childElementCount){const hint=document.createElement("div");hint.className="stage-lyric-upcoming";hint.textContent=lyrics.length?"Testo caricato · in attesa del primo timestamp":"Cerca il testo sincronizzato del brano";stage.append(hint);}
 }
+
+// Il riquadro sul palco è anche un accesso diretto alla ricerca del testo.
+$("stageLyrics")?.addEventListener("click", () => {
+  if (lyrics.length) return;
+  const query = trackSearchQuery();
+  if (!query) {
+    status("karaokeStatus", "Prima inserisci titolo e interprete nel campo “Titolo e interprete per il testo”, poi premi CERCA TESTO SINCRONIZZATO.");
+    $("lyricsSearch")?.focus();
+    $("lyricsSearch")?.scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  autoLoadSyncedLyrics();
+});
 
 window.setInterval(syncLyrics, 50);
 

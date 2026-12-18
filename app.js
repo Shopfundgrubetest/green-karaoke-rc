@@ -299,33 +299,41 @@ function lyricsHasTimedContent(item) {
   return !!wordFile || !!lrc;
 }
 function rankTimedLyrics(items, query, duration) {
-  // La durata da sola non identifica una canzone: prima deve corrispondere il titolo.
-  // La query usata qui è il titolo pulito del video, non il nome del canale YouTube.
-  // Le query YouTube spesso sono "Interprete - Titolo": confrontiamo anche
-  // la parte dopo il separatore, perché i cataloghi lyrics salvano solo il titolo.
+  // Cerca usando sia titolo sia interprete. La durata è un criterio di conferma,
+  // non un prerequisito: molti utenti cercano il testo prima di avviare la base.
   const variants = [...new Set([
     String(query || ""),
-    String(query || "").split(/\s+[–—-]\s+/).slice(-1)[0]
+    String(query || "").split(/\\s+[–—-]\\s+/).slice(-1)[0]
   ].map(value => normalizeTrackText(value)).filter(Boolean))];
   if (!variants.length) return [];
   return (Array.isArray(items) ? items : []).filter(item => {
     const itemDuration = Number(item?.duration);
-    return lyricsHasTimedContent(item) && Number.isFinite(itemDuration) &&
-      Math.abs(itemDuration - duration) <= 2 && normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName);
+    return lyricsHasTimedContent(item) &&
+      Number.isFinite(itemDuration) && itemDuration > 0 &&
+      normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName) &&
+      (!(Number(duration) > 0) || Math.abs(itemDuration - Number(duration)) <= 8);
   }).map(item => {
-    const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
+    const titleTokens = normalizeTrackText(item.trackName).split(/\\s+/).filter(token => token.length > 1);
+    const artistTokens = normalizeTrackText(item.artistName).split(/\\s+/).filter(token => token.length > 1);
+    const combinedTokens = [...new Set([...titleTokens, ...artistTokens])];
     const title = normalizeTrackText(item.trackName);
     const overlaps = variants.map(variant => {
-      const tokens = variant.split(/\s+/).filter(token => token.length > 1);
-      const matched = tokens.filter(token => titleTokens.includes(token)).length;
-      return { titleOverlap: matched / Math.max(tokens.length, titleTokens.length), queryCoverage: matched / tokens.length };
-    }).sort((a,b) => (b.titleOverlap + b.queryCoverage) - (a.titleOverlap + a.queryCoverage));
+      const tokens = variant.split(/\\s+/).filter(token => token.length > 1);
+      const matched = tokens.filter(token => combinedTokens.includes(token)).length;
+      const titleMatched = tokens.filter(token => titleTokens.includes(token)).length;
+      return {
+        titleOverlap: titleMatched / Math.max(tokens.length, titleTokens.length),
+        queryCoverage: matched / tokens.length
+      };
+    }).sort((a,b) => (b.queryCoverage + b.titleOverlap) - (a.queryCoverage + a.titleOverlap));
     const { titleOverlap, queryCoverage } = overlaps[0];
-    const durationDifference = Math.abs(Number(item.duration) - duration);
+    const durationDifference = Number(duration) > 0 ? Math.abs(Number(item.duration) - Number(duration)) : 999;
     const wordSync = item.hasWordSync === true || item.karalyr?.has_word_timing === true;
-    const score = titleOverlap * 2 + queryCoverage + (durationDifference < 0.5 ? 0.25 : 0) + (wordSync ? 0.25 : 0);
+    const score = titleOverlap * 2 + queryCoverage * 2 +
+      (durationDifference < 0.5 ? 0.5 : durationDifference <= 8 ? 0.15 : 0) +
+      (wordSync ? 0.25 : 0);
     return { item, score, titleOverlap, queryCoverage };
-  }).filter(candidate => candidate.titleOverlap >= 0.5 && candidate.queryCoverage >= 0.5)
+  }).filter(candidate => candidate.titleOverlap >= 0.35 && candidate.queryCoverage >= 0.5)
     .sort((a,b) => b.score - a.score);
 }
 async function autoLoadSyncedLyrics() {
@@ -356,9 +364,9 @@ async function autoLoadSyncedLyrics() {
         }
       }
     }
-    if (!(targetDuration > 0)) {
-      throw new Error("Non riesco ancora a leggere la durata reale della base. Avvia il brano e riprova.");
-    }
+    // Se la durata non è ancora disponibile, la ricerca procede comunque per
+    // titolo/interprete. La durata della traccia trovata viene usata per validare
+    // la copertura del testo; se la base è già pronta, resta il controllo stretto.
 
     const headers = {
       "X-User-Agent": "GREEN-KARAOKE/0.6.25 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
@@ -401,7 +409,8 @@ async function autoLoadSyncedLyrics() {
           if (typeof payload !== "string" || !payload.trim()) continue;
           let parsedCandidate;
           try { parsedCandidate = parseLyricsDocument(payload); } catch (error) { continue; }
-          const coverage = window.GreenLyricsEngine.assessCoverage(parsedCandidate.lines, targetDuration);
+          const validationDuration = targetDuration > 0 ? targetDuration : Number(item.duration);
+          const coverage = window.GreenLyricsEngine.assessCoverage(parsedCandidate.lines, validationDuration);
           if (coverage.status === "COMPLETO") {
             const quality = candidate.score + coverage.score;
             if (!chosen || quality > chosen._quality) {
@@ -454,9 +463,10 @@ async function autoLoadSyncedLyrics() {
     }
 
     if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
-    const durationDifference = Math.abs(Number(chosen.duration) - targetDuration);
-    if (durationDifference > 2) {
-      throw new Error("Il testo trovato appartiene a una versione con durata diversa: non applico una sincronizzazione potenzialmente sbagliata.");
+    const durationDifference = targetDuration > 0
+      ? Math.abs(Number(chosen.duration) - targetDuration) : 0;
+    if (targetDuration > 0 && durationDifference > 8) {
+      throw new Error("Il testo trovato appartiene a una versione con durata troppo diversa: non applico una sincronizzazione potenzialmente sbagliata.");
     }
     const wordTimed = chosen.hasWordSync === true || chosen.karalyr?.has_word_timing === true;
     const payload = wordTimed && typeof chosen.lyricsfile === "string" && chosen.lyricsfile.trim()

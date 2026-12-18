@@ -104,14 +104,26 @@ click("searchOther", () => {
 click("searchLyrics", async () => {
   const query = value("lyricsSearch") || songQuery();
   if (!query) {
-    status("karaokeStatus", "Inserisci prima titolo e interprete.");
+    status("karaokeStatus", "Inserisci prima titolo e interprete per cercare il testo.");
+    $("lyricsSearch")?.focus();
     return;
   }
-  if (!(currentMusicDuration() > 0)) {
-    status("karaokeStatus", "Prima riconosci il brano e avvia la sorgente musicale: serve la durata reale per verificare la sincronizzazione.");
-    return;
-  }
+  // Lascia che autoLoadSyncedLyrics attenda il caricamento della durata YouTube.
+  // Il controllo anticipato qui impediva la ricerca quando il player era ancora in preparazione.
   await autoLoadSyncedLyrics();
+});
+
+click("chooseLyrics", () => $("lyricsInput")?.click());
+click("applyLyrics", () => {
+  const raw = $("lyricsText")?.value?.trim() || "";
+  if (!raw) {
+    status("karaokeStatus", "Incolla prima il testo nel riquadro qui sopra oppure premi IMPORTA TESTO.");
+    $("lyricsText")?.focus();
+    return;
+  }
+  lyricsSourceDuration = 0;
+  if ($("lyricsName")) $("lyricsName").textContent = "Testo incollato manualmente";
+  renderLyrics();
 });
 
 function extractYouTubeId(rawUrl) {
@@ -411,7 +423,7 @@ async function autoLoadSyncedLyrics() {
       return true;
     }
     if (!chosen) {
-      throw new Error(lastProviderError || "Testo sincronizzato non trovato per questa base. Puoi importare un Enhanced LRC o Lyricsfile nelle Opzioni avanzate.");
+      throw new Error(lastProviderError || "Testo sincronizzato non trovato per questa base. Puoi importare un Enhanced LRC o Lyricsfile nel riquadro “Incolla qui il testo” oppure importa un file Enhanced LRC/Lyricsfile.");
     }
 
     if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;

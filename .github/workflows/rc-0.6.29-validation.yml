@@ -1,0 +1,19 @@
+name: GREEN KARAOKE 0.6.29 RC validation
+on:
+  push:
+    branches:
+      - recovery/0.6.29-stable-restore-0.6.21
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check app.js
+      - run: node --check lyrics-engine.js
+      - run: node --test tests/rc-0.6.29.test.cjs

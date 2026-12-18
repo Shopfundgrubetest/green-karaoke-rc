@@ -96,7 +96,7 @@ test("scripts load engine before app",()=>{
 test("service worker bypasses cross-origin requests and Range requests",()=>{
  assert.match(sw,/url\.origin !== self\.location\.origin\) return/);
  assert.match(sw,/request\.headers\.has\("range"\)/);
- assert.match(sw,/green-karaoke-136/);
+ assert.match(sw,/green-karaoke-137/);
 });
 test("service worker network-first returns explicit offline response",()=>{
  assert.match(sw,/await fetch\(request\)/);
@@ -138,8 +138,8 @@ test("pause/resume stage control handles recording and paused states",()=>{
  assert.match(app,/stagePauseMusic/);
 });
 test("service worker cache key matches the 0.6.29 RC asset revision",()=>{
- assert.match(sw,/green-karaoke-136/);
- assert.match(sw,/app\.js\?v=136/);
+ assert.match(sw,/green-karaoke-137/);
+ assert.match(sw,/app\.js\?v=137/);
 });
 
 test("recorded stage overlay wraps long current and upcoming phrases within the canvas width",()=>{

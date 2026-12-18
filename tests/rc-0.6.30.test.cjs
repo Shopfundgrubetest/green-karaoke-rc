@@ -234,5 +234,5 @@ test("0.6.31 sends only provider-specific CORS identification headers",()=>{
 test("stage lyrics prompt can start search or guide the user to the title and artist field",()=>{
  assert.ok(app.includes('$("stageLyrics")?.addEventListener("click"'));
  assert.match(app,/Prima inserisci titolo e interprete nel campo/);
- assert.match(app,/autoLoadSyncedLyrics\\(\\);/);
+ assert.ok(app.includes("autoLoadSyncedLyrics();"));
 });

@@ -673,7 +673,8 @@ function renderCompositedFrame(now) {
   if(backgroundEnabled){
     const recordingActive = !!(recorder && recorder.state === "recording");
     const elapsed = recordingActive && recordingStartedAt ? (now-recordingStartedAt)/1000 : (now-backgroundSceneStart)/1000;
-    const musicTime=currentMusicTime();\n    const next = currentMusicDuration()>0 ? Math.floor(musicTime/10)%tropicalScenes.length : Math.floor(elapsed/10)%tropicalScenes.length;
+    const musicTime=currentMusicTime();
+    const next = currentMusicDuration()>0 ? Math.floor(musicTime/10)%tropicalScenes.length : Math.floor(elapsed/10)%tropicalScenes.length;
     if(next!==backgroundSceneIndex){backgroundSceneIndex=next;status("backgroundStatus","Scena "+(next+1)+" di "+tropicalScenes.length+" – il tramonto tropicale cambia automaticamente.");}
     // Lo sfondo viene disegnato direttamente nel canvas acquisito da MediaRecorder.
     drawTropicalScene(ctx,w,h,now,backgroundSceneIndex);

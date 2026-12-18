@@ -129,6 +129,15 @@ button{padding:10px 12px;margin:3px;font-size:13px;border-radius:11px}
 .main-tools .native-file{position:absolute!important}
 .main-tools textarea{min-height:70px;max-height:110px;margin:6px 0}
 .main-tools .lyrics{min-height:44px;padding:8px}
-.effect-tools{display:none}
+.effect-tools{display:block}
 .advanced-tools{display:none!important}
 footer{padding:8px;font-size:11px}
+
+/* RC 0.6.28 recovery fix: show lyrics and tropical controls in the live stage flow. */
+#lyricsText{display:block;width:100%;min-height:76px;max-height:130px;resize:vertical;margin:8px 0}
+#lyricsDisplay[hidden]{display:none!important}
+#stageLyrics{display:flex!important;z-index:12;pointer-events:none}
+.stage-lyric-line{color:#fff;text-shadow:0 2px 8px #000,0 0 12px #000}
+.stage-lyric-upcoming{color:#ffe49a!important;text-shadow:0 2px 8px #000}
+.effect-tools{display:block!important}
+.record-toolbar{position:sticky;top:56px;z-index:18;background:#102019;padding:7px;border:1px solid #294438;border-radius:14px}

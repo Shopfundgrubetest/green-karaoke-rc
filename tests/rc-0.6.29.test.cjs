@@ -20,7 +20,7 @@ test("the lyrics search button invokes internal timed lookup without requiring p
  const handler=app.slice(i,j);
  assert.match(handler,/autoLoadSyncedLyrics\(\)/);
  assert.doesNotMatch(handler,/google\.com\/search/);
- assert.doesNotMatch(handler,/currentMusicDuration\\(\\) > 0/);
+ assert.doesNotMatch(handler,/currentMusicDuration\(\) > 0/);
  assert.match(app,/targetDuration > 0/);
  assert.match(app,/ytReady/);
 });
@@ -128,7 +128,7 @@ test("main screen removes advanced panel and duplicate legacy controls",()=>{
  assert.doesNotMatch(html,/id="karaokeStart"|id="karaokePause"|id="karaokeStop"|id="recordExport"/);
 });
 test("hidden parser nodes remain available without a lower visible lyrics panel",()=>{
- assert.match(html,/<textarea id="lyricsText"><\/textarea>/);assert.match(html,/<div id="lyricsDisplay"><\/div>/);
+ assert.match(html,/<textarea id="lyricsText"[^>]*><\\/textarea>/);assert.match(html,/<div id="lyricsDisplay"><\\/div>/);
  assert.doesNotMatch(app,/lyricsBox\.scrollIntoView/);
 });
 

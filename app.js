@@ -240,15 +240,6 @@ function normalizeTrackText(text) {
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function trackSearchQuery() {
-  return value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
-}
-
-async function normalizeTrackText(text) {
-  return String(text || "").toLowerCase().normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
 function youtubeLyricsIdentity() {
   let data = {};
   try { data = yt?.getVideoData?.() || {}; } catch (error) {}
@@ -595,21 +586,24 @@ function syncLyrics() {
   const diagnostic=$("wordSyncDiagnostic");
   if(diagnostic){const mic=micStream?.getAudioTracks().find(t=>t.readyState==="live");const mixed=audioMixDestination?.stream?.getAudioTracks?.()||[];const tracks=recordingStream?.getTracks?.()||[];const file=recordingExportFile;diagnostic.textContent="Sorgente: "+activeMusicSource+" · tempo: "+time.toFixed(2)+" s · riga: "+(state.lineIndex+1)+" · parola: "+(state.word?.text?.trim()||"—")+" · sync: "+state.mode+" · offset: "+lyricsOffsetSeconds.toFixed(2)+" s · AudioContext: "+(audioContext?.state||"non attivo")+" · mic: "+(mic?"attivo":"non attivo")+" · mixer: "+mixed.length+" tracce · recorder: "+(recorder?.state||"inattivo")+" · stream: "+tracks.length+" tracce · file: "+(file?file.size+" byte / "+file.type:"non finalizzato");}
 }
-function nextLyricPreview(time,afterIndex,leadSeconds=2.4){
- const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time&&line.time-time<=leadSeconds);
+function nextLyricPreview(time,afterIndex){
+ const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time);
  return index>=0?{index,line:lyrics[index]}:null;
 }
 function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds))){
  const stage=$("stageLyrics");if(!stage)return;stage.replaceChildren();
- states.forEach(item=>{
-  const line=lyrics[item.lineIndex];if(!line)return;
-  const row=document.createElement("div");row.className="stage-lyric-line";
-  if(line.words?.length)line.words.forEach((word,index)=>{const span=document.createElement("span");span.className="stage-lyric-word "+(index===item.wordIndex?"word-active":item.wordIndex>=0&&index<item.wordIndex?"word-done":"");span.textContent=word.text;row.append(span);});
-  else row.textContent=line.text||"";
-  stage.append(row);
- });
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
- const preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
+ const currentIndex=state?.lineIndex??-1;
+ if(currentIndex>=0){
+  const line=lyrics[currentIndex];
+  if(line){
+   const row=document.createElement("div");row.className="stage-lyric-line stage-lyric-current";
+   if(line.words?.length)line.words.forEach((word,index)=>{const span=document.createElement("span");span.className="stage-lyric-word "+(index===state.wordIndex?"word-active":state.wordIndex>=0&&index<state.wordIndex?"word-done":"");span.textContent=word.text;row.append(span);});
+   else row.textContent=line.text||"";
+   stage.append(row);
+  }
+ }
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
+ const preview=nextLyricPreview(time,currentIndex);
  if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
 }
 
@@ -756,21 +750,26 @@ function drawPortraitCover(ctx,source,w,h,mirror=true) {
   ctx.restore();
 }
 function drawStageLyrics(ctx,w,h) {
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
- if(!states.length)return;
- const fontSize=Math.round(w*0.036),lineHeight=Math.round(fontSize*1.35),maxWidth=w*.86,allRows=[];
- ctx.save();ctx.font="850 "+fontSize+"px system-ui, -apple-system, sans-serif";ctx.textBaseline="middle";ctx.textAlign="left";
- states.forEach(state=>{
-  const line=lyrics[state.lineIndex],tokens=line.words?.length?line.words:window.GreenLyricsEngine.tokenize(line.text||"").map(text=>({text}));
-  let row=[],width=0,wrapped=[];
-  tokens.forEach((word,index)=>{const tw=ctx.measureText(word.text).width;if(width+tw>maxWidth&&row.length){wrapped.push(row);row=[];width=0;}row.push({text:word.text,width:tw,color:line.words?.length?(index===state.wordIndex?"#25e889":state.wordIndex>=0&&index<state.wordIndex?"#b7d8c8":"#ffffff"):"#ffffff"});width+=tw;});
-  if(row.length)wrapped.push(row);wrapped.slice(0,2).forEach(items=>allRows.push(items));
- });
- const visible=allRows.slice(-4),boxHeight=visible.length*lineHeight+Math.round(h*.025),top=h*.95-boxHeight;
- ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
- visible.forEach((items,ri)=>{let x=w*.07;const y=top+lineHeight*(ri+.5)+Math.round(h*.012);items.forEach(item=>{ctx.fillStyle=item.color;ctx.fillText(item.text,x,y);x+=item.width;});});
- const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
- if(preview){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#f5d98a";ctx.textAlign="center";ctx.fillText(preview.line.text||"",w/2,top-Math.round(fontSize*.72),maxWidth);}
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
+ const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
+ const current=states[states.length-1]||null,currentIndex=current?current.lineIndex:-1;
+ const preview=nextLyricPreview(time,currentIndex);
+ if(!current&&!preview)return;
+ const fontSize=Math.max(22,Math.round(w*.038)),nextSize=Math.round(fontSize*.72);
+ const lineHeight=Math.round(fontSize*1.38),pad=Math.round(fontSize*.55),maxWidth=w*.82;
+ const currentLine=current?lyrics[current.lineIndex]:null,nextText=preview?(preview.line.text||""):"";
+ const rows=(current?1:0)+(preview?1:0),boxHeight=rows*lineHeight+pad*2,top=h*.95-boxHeight;
+ ctx.save();ctx.textBaseline="middle";
+ ctx.fillStyle="rgba(0,0,0,.72)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
+ let y=top+pad+lineHeight*.55;
+ if(current){
+  const tokens=currentLine.words?.length?currentLine.words:window.GreenLyricsEngine.tokenize(currentLine.text||"").map(text=>({text}));
+  ctx.font="850 "+fontSize+"px system-ui, -apple-system, sans-serif";
+  const widths=tokens.map(token=>ctx.measureText(token.text).width),total=widths.reduce((a,b)=>a+b,0);let x=(w-total)/2;
+  tokens.forEach((token,index)=>{ctx.fillStyle=currentLine.words?.length?(index===current.wordIndex?"#25e889":current.wordIndex>=0&&index<current.wordIndex?"#b7d8c8":"#ffffff"):"#ffffff";ctx.fillText(token.text,x,y,maxWidth);x+=widths[index];});
+  y+=lineHeight;
+ }
+ if(preview){ctx.font="750 "+nextSize+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#f5d98a";ctx.textAlign="center";ctx.fillText(nextText,w/2,y,maxWidth);}
  ctx.restore();
 }
 
@@ -1259,14 +1258,9 @@ function startRecording() {
 }
 
 async function focusLyricsForSinging() {
-  const lyricsBox = $("lyricsDisplay");
-  if (!lyricsBox) return;
   if (!$("lyricsText")?.value.trim()) {
-    status("karaokeStatus", "Prima inserisci o carica il testo del brano: poi premi START per cantare seguendo la riga verde.");
+    status("karaokeStatus", "Prima cerca o importa il testo sincronizzato: il riquadro del palco lo mostrerà appena disponibile.");
   }
-  lyricsBox.scrollIntoView({ behavior: "smooth", block: "start" });
-  lyricsBox.classList.add("singing-focus");
-  window.setTimeout(() => lyricsBox.classList.remove("singing-focus"), 1800);
 }
 
 async function startKaraokeRecording() {
@@ -1371,11 +1365,6 @@ async function exportRecordingToPhotos() {
 click("stageRecordExport", exportRecordingToPhotos);
 click("recordExport", exportRecordingToPhotos);
 
-click("stageStartMusic",()=>{
-  if(!startMusic()){status("karaokeStatus","Il videoclip non è pronto: attendi il caricamento di YouTube.");return;}
-  $("stageStartMusic").hidden=true;
-  status("karaokeStatus","Videoclip in riproduzione. La tua voce e la scena tropicale sono visibili sul palco.");
-});
 click("enterStageMode",()=>{
   if(!cameraStream){status("cameraStatus","Prima avvia la fotocamera e il microfono.");return;}
   const stageSection=$("karaokeStage")?.closest("section");

@@ -5,6 +5,7 @@ const engine = require("../lyrics-engine.js");
 const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const css = fs.readFileSync("style.css", "utf8");
+const sw = fs.readFileSync("sw.js", "utf8");
 
 function track(duration=180,count=31){
  const lines=[];
@@ -68,4 +69,11 @@ test("recording, audio, camera, segmentation and export paths are untouched and 
 test("mobile stage layout remains intact",()=>{
  assert.match(css,/#stageLyrics\{[^}]*top:20%/);assert.match(css,/stage-lyric-upcoming/);
  assert.equal((html.match(/id="stageLyrics"/g)||[]).length,1);
+});
+
+test("service worker bypasses cross-origin API fetches and safely handles offline navigation",()=>{
+ assert.match(sw,/url\.origin!==self\.location\.origin\) return/);
+ assert.match(sw,/request\.mode==="navigate"/);
+ assert.match(sw,/caches\.match\("\.\/index\.html"\)/);
+ assert.match(sw,/green-karaoke-131/);
 });

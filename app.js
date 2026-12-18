@@ -241,15 +241,15 @@ function youtubeLyricsIdentity() {
   try { data = yt?.getVideoData?.() || {}; } catch (error) {}
   const rawTitle = String(data.title || "");
   const title = rawTitle
-    .replace(/\\[[^\\]]*(?:karaoke|instrumental|lyrics|backing track)[^\\]]*\\]/gi, " ")
-    .replace(/\\([^)]*(?:karaoke|instrumental|lyrics|backing track)[^)]*\\)/gi, " ")
-    .replace(/\\b(?:official\\s+)?(?:karaoke(?:\\s+(?:version|track))?|instrumental(?:\\s+(?:version|track))?|backing\\s+track|sing[\\s-]?along|lyrics\\s+video|with\\s+lyrics)\\b/gi, " ")
-    .replace(/\\s+/g, " ").replace(/^[-–—|: ]+|[-–—|: ]+$/g, "").trim();
+    .replace(/\[[^\]]*(?:karaoke|instrumental|lyrics|backing track)[^\]]*\]/gi, " ")
+    .replace(/\([^)]*(?:karaoke|instrumental|lyrics|backing track)[^)]*\)/gi, " ")
+    .replace(/\b(?:official\s+)?(?:karaoke(?:\s+(?:version|track))?|instrumental(?:\s+(?:version|track))?|backing\s+track|sing[\s-]?along|lyrics\s+video|with\s+lyrics)\b/gi, " ")
+    .replace(/\s+/g, " ").replace(/^[-–—|: ]+|[-–—|: ]+$/g, "").trim();
   const author = String(data.author || "").trim();
   return { title, author, search: [title, author].filter(Boolean).join(" ").trim() };
 }
 function trackSearchQuery() {
-  const typed = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\\.[a-z0-9]+$/i, "");
+  const typed = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
   if (typed) return typed;
   return youtubeLyricsIdentity().search;
 }

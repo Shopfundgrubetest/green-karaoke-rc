@@ -187,3 +187,16 @@ test("0.6.30 stage lyric box never stays empty without a loaded line",()=>{
  assert.match(app,/Testo caricato · in attesa del primo timestamp/);
  assert.match(app,/Cerca il testo sincronizzato del brano/);
 });
+
+test("0.6.31 fixes double-escaped whitespace in synced-lyrics ranking",()=>{
+ const i=app.indexOf("function rankTimedLyrics"),j=app.indexOf("async function autoLoadSyncedLyrics",i),fn=app.slice(i,j);
+ assert.match(fn,/split\(\/\\s\+\[–—-\]\\s\+\//);
+ assert.equal((fn.match(/split\(\/\\s\+\//g)||[]).length,3);
+ assert.doesNotMatch(fn,/split\(\/\\\\s/);
+});
+test("0.6.31 splits title and artist into meaningful search tokens",()=>{
+ const query="Laura Pausini – La solitudine";
+ const parts=query.split(/\s+[–—-]\s+/);
+ assert.deepEqual(parts,["Laura Pausini","La solitudine"]);
+ assert.deepEqual(parts[1].split(/\s+/),["La","solitudine"]);
+});

@@ -147,3 +147,9 @@ test("recorded stage overlay wraps long current and upcoming phrases within the 
  assert.match(fn,/wrap\(window\.GreenLyricsEngine\.tokenize/);
  assert.match(fn,/slice\(0,2\)/);
 });
+
+test("word highlight keeps the original word index across wrapped canvas rows",()=>{
+ const i=app.indexOf("function drawStageLyrics"),j=app.indexOf("function renderCompositedFrame",i),fn=app.slice(i,j);
+ assert.match(fn,/tokens\.forEach\(\(token,index\)/);
+ assert.match(fn,/row\.forEach\(\(\{token,width,index\}\)/);
+});

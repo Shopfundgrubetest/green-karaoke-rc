@@ -55,5 +55,24 @@ function activeStates(doc,time){
  return states;
 }
 function activeState(doc,time){const states=activeStates(doc,time);return states[states.length-1]||{lineIndex:-1,wordIndex:-1,mode:doc.mode,word:null};}
-return {stamp,parseEnhancedLrc,parseLyricsfile,parse,activeState,activeStates,tokenize};
+function assessCoverage(lines,duration){
+ const rows=Array.isArray(lines)?lines:[];
+ if(!rows.length||rows.some(x=>!x||!Number.isFinite(x.time)||x.time<0||typeof x.text!=="string"||!x.text.trim()))
+  return {status:"NON_VALIDO",reason:"Righe o timestamp non validi",lineCount:rows.length,first:null,last:null,coverage:0,maxGap:null,score:0};
+ const sorted=rows.slice().sort((a,b)=>a.time-b.time);
+ const unique=[...new Set(sorted.map(x=>x.time))];
+ const first=unique[0],last=unique[unique.length-1],span=last-first;
+ const gaps=unique.slice(1).map((x,i)=>x-unique[i]);
+ const maxGap=gaps.length?Math.max(...gaps):Infinity;
+ if(unique.length<3)return {status:"PARZIALE",reason:"Meno di tre timestamp distinti",lineCount:rows.length,first,last,coverage:0,maxGap,score:0};
+ if(!(Number.isFinite(duration)&&duration>0))return {status:"PROVVISORIO",reason:"Durata reale non disponibile: copertura non verificabile",lineCount:rows.length,first,last,coverage:0,maxGap,score:0};
+ const coverage=span/duration, opening=first/duration, ending=last/duration;
+ const minUnique=Math.max(3,Math.ceil(duration/15));
+ const maxAllowedGap=Math.max(18,duration*.22);
+ const checks={density:unique.length>=minUnique,opening:opening<=.15,ending:ending>=.78,span:coverage>=.72,gaps:maxGap<=maxAllowedGap};
+ const complete=Object.values(checks).every(Boolean);
+ const score=Math.min(1,coverage)*.35+Math.min(1,unique.length/minUnique)*.25+(1-Math.min(1,maxGap/maxAllowedGap))*.2+(1-Math.min(1,opening/.15))*.1+Math.min(1,ending/.9)*.1;
+ return {status:complete?"COMPLETO":"PARZIALE",reason:complete?"Copertura temporale plausibile":Object.entries(checks).filter(([,ok])=>!ok).map(([k])=>k).join(", "),lineCount:rows.length,uniqueTimestamps:unique.length,first,last,coverage,maxGap,minUnique,maxAllowedGap,checks,score};
+}
+return {stamp,parseEnhancedLrc,parseLyricsfile,parse,activeState,activeStates,assessCoverage,tokenize};
 });

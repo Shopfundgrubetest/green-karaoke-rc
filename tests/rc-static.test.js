@@ -94,3 +94,20 @@ test("ordinary LRC remains line-synchronized and is not mislabeled word-synchron
   assert.equal(lyricsEngine.activeState(doc, 2).lineIndex, 0);
   assert.equal(lyricsEngine.activeState(doc, 4.2).lineIndex, 1);
 });
+
+test("YouTube link resolves metadata and automatically searches timed lyrics", () => {
+  assert.match(app, /async function resolveYouTubeTrack\(rawUrl\)/);
+  assert.match(app, /youtube\.com\/oembed\?format=json/);
+  assert.match(app, /await autoLoadSyncedLyrics\(title\)/);
+  assert.match(app, /async function autoLoadSyncedLyrics\(queryOverride = ""\)/);
+  assert.match(app, /parseLyricsDocument\(content\)/);
+  assert.match(app, /Non carico testi semplici o sincronizzazioni di un'altra versione/);
+});
+test("tropical scenes change every ten seconds against the music clock", () => {
+  assert.match(app, /Math\.floor\(elapsed\/10\)%tropicalScenes\.length/);
+  assert.doesNotMatch(app, /Math\.floor\(elapsed\/18\)%tropicalScenes\.length/);
+});
+test("microphone requests browser noise suppression and echo cancellation", () => {
+  assert.match(app, /echoCancellation: true/);
+  assert.match(app, /noiseSuppression: true/);
+});

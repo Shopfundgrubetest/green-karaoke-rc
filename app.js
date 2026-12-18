@@ -147,7 +147,10 @@ function createYouTubePlayer(id) {
       onReady: () => {
         ytReady = true;
         status("karaokeStatus", "YouTube bereit. Suche automatisch nach Liedtext mit Zeitmarken …");
-        status("karaokeStatus", "YouTube bereit. Avvia la musica per caricare il testo sincronizzato sulla durata reale del brano.");
+        status("karaokeStatus", "YouTube bereit. Avvio la ricerca automatica del testo sincronizzato …");
+        // La ricerca parte appena il link è riconosciuto e il player è pronto,
+        // senza obbligare l'utente ad avviare prima la riproduzione.
+        autoLoadSyncedLyrics();
       },
       onStateChange: event => {
         syncLyrics();
@@ -332,7 +335,7 @@ async function autoLoadSyncedLyrics() {
           continue;
         }
         const results = await response.json();
-        const ranked = rankTimedLyrics(results, identity.title || query, targetDuration);
+        const ranked = rankTimedLyrics(results, (value("lyricsSearch") || songQuery()) ? query : (identity.title || query), targetDuration);
         if (ranked.length) {
           chosen = ranked[0].item;
           chosenProvider = provider.name;

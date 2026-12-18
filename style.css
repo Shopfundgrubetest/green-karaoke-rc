@@ -55,12 +55,6 @@ body.stage-fullscreen .stage-actions{display:flex!important;position:fixed;top:e
 #stageLyrics{bottom:5%}
 
 /* Layout compatto: le funzioni meno usate restano disponibili ma non occupano la schermata */
-.advanced-tools{margin:14px 0 22px;border:1px solid #294438;border-radius:16px;background:#101e17;padding:0 14px}
-.advanced-tools>summary{cursor:pointer;list-style:none;padding:15px 2px;color:#25cf83;font-weight:850}
-.advanced-tools>summary::-webkit-details-marker{display:none}
-.advanced-tools>summary:after{content:"＋";float:right;color:#25cf83}
-.advanced-tools[open]>summary:after{content:"−"}
-.advanced-tools section{margin:8px 0 14px;padding:14px;border-radius:14px}
 .compact-tools{margin-top:12px;padding:12px}
 .compact-tools label{margin-top:4px}
 .compact-tools button{margin-top:8px}
@@ -84,9 +78,6 @@ section>h1,section>h2{letter-spacing:.01em}
 button{min-height:46px;touch-action:manipulation}
 input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
 .stage-help{margin:10px auto;max-width:58ch}
-.advanced-tools{margin:16px 0;border:1px solid #294438;border-radius:16px;background:#102019;padding:14px}
-.advanced-tools>summary{color:#25cf83;font-weight:850;padding:5px;cursor:pointer}
-.advanced-tools section{margin:12px 0}
 @media(max-width:520px){header{padding:12px 14px;align-items:center}header b{font-size:1rem}header span{font-size:.75rem;text-align:right}main{padding:10px}section{border-radius:16px}button{max-width:100%}.filebox button{width:100%;margin:8px 0}}
 
 /* Two-line karaoke: active phrase remains primary; next phrase is a distinct lower cue. */

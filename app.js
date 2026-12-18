@@ -632,24 +632,39 @@ function drawPortraitCover(ctx,source,w,h,mirror=true) {
   ctx.restore();
 }
 function drawStageLyrics(ctx,w,h) {
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
- if(!states.length)return;
- const fontSize=Math.round(w*0.036),lineHeight=Math.round(fontSize*1.35),maxWidth=w*.86,allRows=[];
- ctx.save();ctx.font="850 "+fontSize+"px system-ui, -apple-system, sans-serif";ctx.textBaseline="middle";ctx.textAlign="left";
- states.forEach(state=>{
-  const line=lyrics[state.lineIndex],tokens=line.words?.length?line.words:window.GreenLyricsEngine.tokenize(line.text||"").map(text=>({text}));
-  let row=[],width=0,wrapped=[];
-  tokens.forEach((word,index)=>{const tw=ctx.measureText(word.text).width;if(width+tw>maxWidth&&row.length){wrapped.push(row);row=[];width=0;}row.push({text:word.text,width:tw,color:line.words?.length?(index===state.wordIndex?"#25e889":state.wordIndex>=0&&index<state.wordIndex?"#b7d8c8":"#ffffff"):"#ffffff"});width+=tw;});
-  if(row.length)wrapped.push(row);wrapped.slice(0,2).forEach(items=>allRows.push(items));
- });
- const visible=allRows.slice(-4),boxHeight=visible.length*lineHeight+Math.round(h*.025),top=h*.95-boxHeight;
- ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
- visible.forEach((items,ri)=>{let x=w*.07;const y=top+lineHeight*(ri+.5)+Math.round(h*.012);items.forEach(item=>{ctx.fillStyle=item.color;ctx.fillText(item.text,x,y);x+=item.width;});});
- const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
- if(preview){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#f5d98a";ctx.textAlign="center";ctx.fillText(preview.line.text||"",w/2,top-Math.round(fontSize*.72),maxWidth);}
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
+ const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
+ const active=states.length?states[states.length-1]:null;
+ const current=active?lyrics[active.lineIndex]:null;
+ const currentIndex=active?active.lineIndex:-1;
+ const upcoming=nextLyricPreview(time,currentIndex);
+ if(!current&&!upcoming)return;
+ const currentSize=Math.round(w*.050),nextSize=Math.round(w*.037);
+ const center=w/2,maxWidth=w*.88;
+ const currentY=h*.29,nextY=h*.39;
+ ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=8;ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.65)";
+ if(current){
+  ctx.font="900 "+currentSize+"px system-ui, -apple-system, sans-serif";
+  const tokens=current.words?.length?current.words:window.GreenLyricsEngine.tokenize(current.text||"").map(text=>({text}));
+  const parts=tokens.map((word,index)=>({text:word.text,color:current.words?.length&&index===active.wordIndex?"#25e889":current.words?.length&&active.wordIndex>=0&&index<active.wordIndex?"#b7d8c8":"#ffffff"}));
+  const full=parts.map(x=>x.text).join(" ");
+  ctx.fillStyle="rgba(0,0,0,.62)";
+  ctx.fillRect(w*.035,currentY-currentSize*.9,w*.93,currentSize*1.85);
+  if(current.words?.length){
+   const widths=parts.map(x=>ctx.measureText(x.text).width),space=ctx.measureText(" ").width;
+   const total=widths.reduce((a,b)=>a+b,0)+space*(parts.length-1);
+   let x=center-total/2;
+   parts.forEach((part,i)=>{ctx.fillStyle=part.color;ctx.strokeText(part.text,x+widths[i]/2,currentY,maxWidth);ctx.fillText(part.text,x+widths[i]/2,currentY,maxWidth);x+=widths[i]+space;});
+  } else {ctx.fillStyle="#ffffff";ctx.strokeText(full,center,currentY,maxWidth);ctx.fillText(full,center,currentY,maxWidth);}
+ }
+ if(upcoming){
+  ctx.font="800 "+nextSize+"px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(w*.06,nextY-nextSize*.85,w*.88,nextSize*1.7);
+  ctx.fillStyle="#f5d98a";ctx.strokeText(upcoming.line.text||"",center,nextY,maxWidth);ctx.fillText(upcoming.line.text||"",center,nextY,maxWidth);
+ }
  ctx.restore();
 }
-
 function renderCompositedFrame(now) {
   const canvas=$("karaokeCanvas"),bg=$("tropicalStageCanvas"),preview=$("cameraPreview");
   if(!canvas||!preview||!cameraStream)return;

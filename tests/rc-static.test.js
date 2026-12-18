@@ -73,7 +73,7 @@ test("recording control IDs are unique", () => {
 
 test("Enhanced LRC uses supplied word timestamps and does not invent the final word end", () => {
   const doc = lyricsEngine.parseEnhancedLrc(
-    "[00:01.00]<00:01.00>Ciao <00:02.00>mondo\\n" +
+    "[00:01.00]<00:01.00>Ciao <00:02.00>mondo\n" +
     "[00:04.00]<00:04.00>Come <00:05.00>stai"
   );
   assert.equal(doc.mode, "word");
@@ -87,7 +87,7 @@ test("Enhanced LRC uses supplied word timestamps and does not invent the final w
 
 test("ordinary LRC remains line-synchronized and is not mislabeled word-synchronized", () => {
   const doc = lyricsEngine.parseEnhancedLrc(
-    "[00:01.00]Prima frase\\n[00:04.00]Seconda frase"
+    "[00:01.00]Prima frase\n[00:04.00]Seconda frase"
   );
   assert.equal(doc.mode, "line");
   assert.equal(doc.lines[0].words.length, 0);

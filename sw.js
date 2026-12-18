@@ -1,9 +1,9 @@
-const CACHE_NAME = "green-karaoke-135";
+const CACHE_NAME = "green-karaoke-136";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
-  "./app.js?v=135",
+  "./app.js?v=136",
   "./lyrics-engine.js?v=3",
   "./manifest.webmanifest"
 ];

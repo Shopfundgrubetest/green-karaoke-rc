@@ -476,7 +476,8 @@ async function autoLoadSyncedLyrics() {
       throw new Error("Il servizio ha trovato il brano ma non ha restituito tempi di sincronizzazione utilizzabili.");
     }
     const parsed = chosenParsed || parseLyricsDocument(payload);
-    const verifiedCoverage = chosenCoverage || window.GreenLyricsEngine.assessCoverage(parsed.lines, targetDuration);
+    const effectiveDuration = targetDuration > 0 ? targetDuration : (Number(chosen.duration) || 0);
+    const verifiedCoverage = chosenCoverage || window.GreenLyricsEngine.assessCoverage(parsed.lines, effectiveDuration);
     if (verifiedCoverage.status !== "COMPLETO") {
       throw new Error("Testo non completo: " + verifiedCoverage.status + " (" + verifiedCoverage.reason + ").");
     }
@@ -489,7 +490,7 @@ async function autoLoadSyncedLyrics() {
     const hasWords = parsed.lines.some(line => line.words?.length);
     status("karaokeStatus", "Testo completo da " + chosenProvider + ": " + parsed.lines.length +
       " righe, " + verifiedCoverage.first.toFixed(1) + "–" + verifiedCoverage.last.toFixed(1) +
-      " s su " + targetDuration.toFixed(1) + " s. " + (hasWords
+      " s su " + effectiveDuration.toFixed(1) + " s. " + (hasWords
       ? "Sincronizzazione parola per parola." : "Sincronizzazione per frase."));
     return true;
   } catch (error) {

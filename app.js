@@ -3,7 +3,7 @@
 "use strict";
 
 /*
- * GREEN KARAOKE – Update 0.6.24 RC
+ * GREEN KARAOKE – Update 0.6.25 RC
  * Kamera + Mikrofon + Liedtext-Overlay + Aufnahme.
  * YouTube-Audio wird nicht direkt abgegriffen: Das Mikrofon nimmt den
  * Ton auf, der aus dem iPhone-Lautsprecher kommt.
@@ -348,8 +348,8 @@ async function autoLoadSyncedLyrics() {
     }
 
     const headers = {
-      "X-User-Agent": "GREEN-KARAOKE/0.6.24 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
-      "X-Karalyr-Client": "green-karaoke/0.6.24"
+      "X-User-Agent": "GREEN-KARAOKE/0.6.25 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
+      "X-Karalyr-Client": "green-karaoke/0.6.25"
     };
     // L'autore YouTube è spesso il canale karaoke, non l'interprete del brano.
     const searchQuery = query.trim();

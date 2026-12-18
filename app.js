@@ -61,6 +61,7 @@ let lineTimes = [];
 let learningSync = false;
 let learnedTimes = [];
 let autoSyncLookupInProgress = false;
+let autoSyncLookupToken = 0;
 let autoSyncedTrackKey = "";
 let autoLyricsRetryRunning = false;
 let autoLyricsRetryToken = 0;
@@ -187,6 +188,8 @@ function createYouTubePlayer(id) {
 function loadYouTube(id) {
   if (videoId !== id) {
     autoLyricsRetryToken++;
+    autoSyncLookupToken++;
+    autoSyncLookupInProgress = false;
     autoLyricsRetryRunning = false;
     autoSyncedTrackKey = "";
     lyrics = [];
@@ -327,12 +330,14 @@ function rankTimedLyrics(items, query, duration) {
     .sort((a,b) => b.score - a.score);
 }
 async function autoLoadSyncedLyrics() {
+  const requestVideoId = videoId;
   const identity = youtubeLyricsIdentity();
   const query = trackSearchQuery();
   if (!query || autoSyncLookupInProgress) return false;
   const key = (videoId || query).toLowerCase();
   if (autoSyncedTrackKey === key && lyrics.length) return true;
   autoSyncLookupInProgress = true;
+  const lookupToken = ++autoSyncLookupToken;
   status("karaokeStatus", "Cerco il testo karaoke sincronizzato e verifico titolo, interprete e durata …");
   try {
     let targetDuration = currentMusicDuration();
@@ -391,6 +396,7 @@ async function autoLoadSyncedLyrics() {
       throw new Error(lastProviderError || "Non ho trovato un testo sincronizzato che corrisponda alla durata di questa precisa base karaoke. Non carico testi non sincronizzati o di un'altra versione.");
     }
 
+    if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
     const durationDifference = Math.abs(Number(chosen.duration) - targetDuration);
     if (durationDifference > 2) {
       throw new Error("Il testo trovato appartiene a una versione con durata diversa: non applico una sincronizzazione potenzialmente sbagliata.");
@@ -418,10 +424,12 @@ async function autoLoadSyncedLyrics() {
       : "Testo trovato da " + chosenProvider + ": sincronizzazione per frase. La frase successiva appare in anteprima.");
     return true;
   } catch (error) {
-    status("karaokeStatus", error.message || "Ricerca automatica del testo non riuscita.");
+    if (lookupToken === autoSyncLookupToken && requestVideoId === videoId) {
+      status("karaokeStatus", error.message || "Ricerca automatica del testo non riuscita.");
+    }
     return false;
   } finally {
-    autoSyncLookupInProgress = false;
+    if (lookupToken === autoSyncLookupToken) autoSyncLookupInProgress = false;
   }
 }
 function currentMusicElement() {

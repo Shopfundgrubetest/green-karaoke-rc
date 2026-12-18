@@ -64,6 +64,7 @@ let autoSyncLookupInProgress = false;
 let autoSyncedTrackKey = "";
 let autoLyricsRetryRunning = false;
 let autoLyricsRetryToken = 0;
+let fallbackBackgroundNotice = false;
 let isStarting = false;
 let selfieSegmenter = null;
 let segmentationMask = null;
@@ -184,6 +185,18 @@ function createYouTubePlayer(id) {
 }
 
 function loadYouTube(id) {
+  if (videoId !== id) {
+    autoLyricsRetryToken++;
+    autoLyricsRetryRunning = false;
+    autoSyncedTrackKey = "";
+    lyrics = [];
+    plainLines = [];
+    lineTimes = [];
+    activeLyricIndex = -1;
+    if ($("lyricsText")) $("lyricsText").value = "";
+    if ($("lyricsDisplay")) $("lyricsDisplay").textContent = "Ricerca del testo per il nuovo brano in corso …";
+    updateStageLyrics(null, [], -1, null);
+  }
   activeMusicSource = "youtube";
   videoId = id;
   status("karaokeStatus", "YouTube-Player wird geladen …");
@@ -790,6 +803,7 @@ function renderCompositedFrame(now) {
     drawTropicalScene(ctx,w,h,now,backgroundSceneIndex);
     if(bg){const bgctx=bg.getContext("2d");drawTropicalScene(bgctx,bg.width,bg.height,now,backgroundSceneIndex);}
     if(segmentationMask&&personCanvas){
+      fallbackBackgroundNotice=false;
       personContext.clearRect(0,0,w,h);
       personContext.filter="brightness(1.16) contrast(1.04)";
       drawPortraitCover(personContext,preview,w,h,true);
@@ -801,7 +815,10 @@ function renderCompositedFrame(now) {
     } else {
       // Fallback senza segmentazione: lo scenario resta visibile attorno alla camera.
       drawCameraInset(ctx,preview,w,h);
-      status("backgroundStatus","Scenario tropicale attivo. Ritaglio automatico non disponibile: persona mostrata nel riquadro fotocamera.");
+      if(!fallbackBackgroundNotice){
+        status("backgroundStatus","Scenario tropicale attivo. Ritaglio automatico non disponibile: persona mostrata nel riquadro fotocamera.");
+        fallbackBackgroundNotice=true;
+      }
     }
   } else {
     if(bg){const bgctx=bg.getContext("2d");bgctx.clearRect(0,0,bg.width,bg.height);bgctx.fillStyle="#07120e";bgctx.fillRect(0,0,bg.width,bg.height);}

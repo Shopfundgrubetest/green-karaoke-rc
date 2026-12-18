@@ -85,7 +85,7 @@ test("five tropical scene definitions are present",()=>{
  assert.equal((app.slice(i,j).match(/sky1:/g)||[]).length,5);
 });
 test("all visible control IDs exist once",()=>{
- for(const id of ["searchLyrics","stageLyrics","startCamera","recordExport","stageRecordStop","karaokePause","enterStageMode","tropicalBackground","cameraPreview"])
+ for(const id of ["searchLyrics","stageLyrics","startCamera","stageRecordExport","stageRecordStop","stagePauseMusic","enterStageMode","tropicalBackground","cameraPreview"])
   assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id);
 });
 test("scripts load engine before app",()=>{

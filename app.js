@@ -745,7 +745,7 @@ function drawKaraokeFrame(now=performance.now()) {
   animationFrame=requestAnimationFrame(drawKaraokeFrame);
 }
 drawKaraokeFrame.lastFrameWarning=false;
-async async function prepareTropicalBackground() {
+async function prepareTropicalBackground() {
   backgroundEnabled=$("tropicalBackground")?.checked!==false;
   if(!backgroundEnabled){status("backgroundStatus","Sfondo originale della fotocamera attivo.");return;}
   if(!window.SelfieSegmentation){
@@ -1160,7 +1160,7 @@ async function focusLyricsForSinging() {
   window.setTimeout(() => lyricsBox.classList.remove("singing-focus"), 1800);
 }
 
-async async function startKaraokeRecording() {
+async function startKaraokeRecording() {
   if (isStarting) return;
   isStarting = true;
 
@@ -1223,7 +1223,7 @@ click("stagePauseMusic",pauseKaraoke);
 click("karaokeStart",resumeKaraoke);
 click("stageStartMusic",resumeKaraoke);
 
-async async function exportRecordingToPhotos() {
+async function exportRecordingToPhotos() {
   // Congela i riferimenti della take selezionata: una nuova registrazione non può
   // cambiare il file mentre il menu Condividi di iOS è aperto.
   const sessionId = recordingSessionId;

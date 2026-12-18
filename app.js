@@ -584,16 +584,43 @@ function nextLyricPreview(time,afterIndex,leadSeconds=2.4){
 }
 function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds))){
  const stage=$("stageLyrics");if(!stage)return;stage.replaceChildren();
- states.forEach(item=>{
-  const line=lyrics[item.lineIndex];if(!line)return;
-  const row=document.createElement("div");row.className="stage-lyric-line";
-  if(line.words?.length)line.words.forEach((word,index)=>{const span=document.createElement("span");span.className="stage-lyric-word "+(index===item.wordIndex?"word-active":item.wordIndex>=0&&index<item.wordIndex?"word-done":"");span.textContent=word.text;row.append(span);});
-  else row.textContent=line.text||"";
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
+ const drawLine=(line,kind)=>{
+  if(!line)return;
+  const row=document.createElement("div");
+  row.className=kind==="current"?"stage-lyric-line":"stage-lyric-upcoming";
+  if(line.words?.length){
+   const wordState=kind==="current"?window.GreenLyricsEngine.activeStates({lines:[line],mode:lyricsSyncMode},time)[0]:null;
+   line.words.forEach((word,index)=>{
+    const span=document.createElement("span");
+    span.className="stage-lyric-word "+(wordState&&index===wordState.wordIndex?"word-active":wordState&&wordState.wordIndex>=0&&index<wordState.wordIndex?"word-done":"");
+    span.textContent=word.text;row.append(span);
+   });
+  }else row.textContent=line.text||"";
   stage.append(row);
- });
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
- const preview=nextLyricPreview(time,last?last.lineIndex:-1);
- if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
+ };
+ if(states.length){
+  states.forEach(item=>drawLine(lyrics[item.lineIndex],"current"));
+  const last=states[states.length-1];
+  const preview=nextLyricPreview(time,last?last.lineIndex:-1);
+  if(preview)drawLine(preview.line,"upcoming");
+  return;
+ }
+ // Before the first timestamp, show the opening cue instead of an empty stage.
+ if(lyrics.length){
+  const first=lyrics.findIndex(line=>Number.isFinite(line.time));
+  const index=first>=0?first:0;
+  drawLine(lyrics[index],"current");
+  const next=lyrics.findIndex((line,i)=>i>index&&Number.isFinite(line.time));
+  if(next>=0)drawLine(lyrics[next],"upcoming");
+  return;
+ }
+ // Plain text has no reliable timing: keep it visible, but never pretend it is synchronized.
+ if(plainLines.length){
+  drawLine({text:plainLines[0]},"current");
+  if(plainLines.length>1)drawLine({text:plainLines[1]},"upcoming");
+  status("karaokeStatus","Testo visibile sul palco. Per la sincronizzazione automatica servono timestamp LRC attendibili.");
+ }
 }
 
 window.setInterval(syncLyrics, 50);

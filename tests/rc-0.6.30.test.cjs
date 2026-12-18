@@ -211,3 +211,15 @@ test("0.6.31 validates lyric coverage against the matched source track duration"
  assert.match(fn,/const validationDuration = Number\(item\.duration\) \|\| targetDuration/);
  assert.match(fn,/const effectiveDuration = Number\(chosen\.duration\) \|\| targetDuration/);
 });
+
+test("0.6.31 accepts credible timed lyric results with partial provider coverage",()=>{
+ const i=app.indexOf("async function autoLoadSyncedLyrics"),j=app.indexOf("function currentMusicElement",i),fn=app.slice(i,j);
+ assert.match(fn,/const credible = c\.lineCount >= 8 && c\.uniqueTimestamps >= 8/);
+ assert.match(fn,/opening <= 0\.18 && span >= 0\.55/);
+ assert.match(fn,/bestPartial\.candidate\.titleOverlap >= 0\.55/);
+ assert.match(fn,/acceptedPartial = true/);
+});
+test("0.6.31 reports partial lyric coverage honestly after displaying the available lines",()=>{
+ assert.match(app,/Testo parziale attendibile: le righe disponibili sono mostrate/);
+ assert.match(app,/updateStageLyrics/);
+});

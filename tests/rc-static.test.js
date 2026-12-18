@@ -7,6 +7,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("style.css", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
 const engine = fs.readFileSync("lyrics-engine.js", "utf8");
+const lyricsEngine = require("../lyrics-engine.js");
 
 test("recording controls are connected to the original recording functions", () => {
   assert.match(app, /click\("recordStart",\s*startKaraokeRecording\)/);
@@ -68,4 +69,28 @@ test("top interface is present, advanced tools start closed, and German info box
 test("recording control IDs are unique", () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
   assert.equal(ids.length, new Set(ids).size, "duplicate HTML id found");
+});
+
+test("Enhanced LRC uses supplied word timestamps and does not invent the final word end", () => {
+  const doc = lyricsEngine.parseEnhancedLrc(
+    "[00:01.00]<00:01.00>Ciao <00:02.00>mondo\\n" +
+    "[00:04.00]<00:04.00>Come <00:05.00>stai"
+  );
+  assert.equal(doc.mode, "word");
+  assert.equal(doc.lines.length, 2);
+  assert.equal(lyricsEngine.activeState(doc, 1.5).lineIndex, 0);
+  assert.equal(lyricsEngine.activeState(doc, 1.5).wordIndex, 0);
+  assert.equal(doc.lines[0].words[1].end, null);
+  assert.equal(lyricsEngine.activeState(doc, 2.5).wordIndex, -1);
+  assert.equal(lyricsEngine.activeState(doc, 4.2).lineIndex, 1);
+});
+
+test("ordinary LRC remains line-synchronized and is not mislabeled word-synchronized", () => {
+  const doc = lyricsEngine.parseEnhancedLrc(
+    "[00:01.00]Prima frase\\n[00:04.00]Seconda frase"
+  );
+  assert.equal(doc.mode, "line");
+  assert.equal(doc.lines[0].words.length, 0);
+  assert.equal(lyricsEngine.activeState(doc, 2).lineIndex, 0);
+  assert.equal(lyricsEngine.activeState(doc, 4.2).lineIndex, 1);
 });

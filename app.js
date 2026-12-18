@@ -213,10 +213,11 @@ click("recognizeLink", () => {
 
     const id = extractYouTubeId(raw);
     if (id) {
-      status("linkStatus", "YouTube-Link erkannt.");
+      status("linkStatus", "Link YouTube riconosciuto. Rilevo titolo e interprete per cercare il testo sincronizzato…");
       loadYouTube(id);
+      resolveYouTubeTrack(raw);
     } else {
-      status("linkStatus", "Link erkannt. Direkte Wiedergabe wird nicht unterstützt.");
+      status("linkStatus", "Link riconosciuto, ma questa sorgente non offre metadati e riproduzione integrati. Per TikTok incolla anche titolo e interprete.");
     }
   } catch (error) {
     status("linkStatus", "Ungültiger Link. Bitte vollständigen Link einfügen.");
@@ -240,100 +241,83 @@ function trackSearchQuery() {
   return value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
 }
 
-async function autoLoadSyncedLyrics() {
-  const isRossettoKaraoke = videoId === "jYcZips85XQ";
-  const isAdessoTuKaraoke = videoId === "FT2BHcXpajE";
-  const query = isRossettoKaraoke ? "Rossetto e caffe Sal Da Vinci" : isAdessoTuKaraoke ? "Adesso tu Eros Ramazzotti" : trackSearchQuery();
+async function resolveYouTubeTrack(rawUrl) {
+  try {
+    const endpoint = "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(rawUrl);
+    const response = await fetch(endpoint);
+    if (!response.ok) throw new Error("Metadati YouTube non disponibili.");
+    const data = await response.json();
+    const title = String(data.title || "").replace(/\\s+/g," ").trim();
+    if (!title) throw new Error("Titolo del video non riconosciuto.");
+    const field = $("songSearch");
+    if (field && !field.value.trim()) field.value = title;
+    if ($("lyricsSearch") && !$("lyricsSearch").value.trim()) $("lyricsSearch").value = title;
+    status("linkStatus", "Brano riconosciuto: " + title + ". Cerco il testo temporizzato…");
+    await autoLoadSyncedLyrics(title);
+  } catch (error) {
+    status("linkStatus", "Link YouTube caricato. Non riesco a leggere automaticamente il titolo: inserisci titolo e interprete per cercare il testo.");
+  }
+}
+
+async function autoLoadSyncedLyrics(queryOverride = "") {
+  const query = String(queryOverride || trackSearchQuery()).trim();
   if (!query || autoSyncLookupInProgress) return false;
   const key = (videoId || query).toLowerCase();
-  if (autoSyncedTrackKey === key && lyrics.length) return true;
+  if (autoSyncedTrackKey === key && lyrics.length && lyrics.some(line => Number.isFinite(line.time))) return true;
   autoSyncLookupInProgress = true;
-  status("karaokeStatus", "Verifico la durata del brano e cerco il testo sincronizzato corretto …");
+  status("karaokeStatus", "Cerco automaticamente un testo con tempi di sincronizzazione…");
   try {
-    let results = [];
-    const headers = { "X-User-Agent": "GREEN-KARAOKE/0.6.7 (https://github.com/Shopfundgrubetest/green-karaoke)" };
     let targetDuration = currentMusicDuration();
-
-    // YouTube può notificare PLAYING prima che getDuration() sia valorizzato.
-    // Attendi brevemente la durata reale: LRCLIB abbina i brani con tolleranza di ±2 s.
-    if (isRossettoKaraoke || isAdessoTuKaraoke) {
-      for (let attempt = 0; attempt < 15 && !(targetDuration > 0); attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 200));
-        targetDuration = currentMusicDuration();
-      }
-      if (!(targetDuration > 0)) {
-        throw new Error("YouTube non ha ancora fornito la durata del video. Avvia nuovamente il brano per riprovare.");
-      }
-      const params = new URLSearchParams({
-        track_name: "Rossetto e caffè",
-        artist_name: "Sal Da Vinci",
-        duration: String(Math.round(targetDuration))
-      });
-      const response = await fetch("https://lrclib.net/api/get?" + params.toString(), { headers });
-      if (!response.ok) {
-        throw new Error(response.status === 404
-          ? "Non esiste un testo LRC con durata compatibile con questa precisa versione karaoke. Non carico testi di un'altra registrazione per evitare anticipi."
-          : response.status === 429
-            ? "Servizio testi temporaneamente limitato. Riprova più tardi."
-            : "Non è stato possibile verificare il testo sincronizzato.");
-      }
-      const exact = await response.json();
-      if (normalizeTrackText(exact.trackName) !== "rossetto e caffe" ||
-          normalizeTrackText(exact.artistName) !== "sal da vinci" ||
-          typeof exact.syncedLyrics !== "string" ||
-          parseLrc(exact.syncedLyrics).length < 8 ||
-          Math.abs(Number(exact.duration) - targetDuration) > 2) {
-        throw new Error("Il testo trovato non supera il controllo di titolo, interprete e durata della registrazione.");
-      }
-      results = [exact];
-    } else {
-      const response = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(query), { headers });
-      if (!response.ok) throw new Error(response.status === 429 ? "Servizio testi temporaneamente limitato. Riprova più tardi." : "Nessun risultato sincronizzato disponibile al momento.");
-      results = await response.json();
-      if (!Array.isArray(results) || !results.length) throw new Error("Non ho trovato una versione con tempi di sincronizzazione disponibili.");
+    for (let attempt = 0; attempt < 15 && !(targetDuration > 0); attempt++) {
+      await new Promise(resolve => window.setTimeout(resolve, 200));
+      targetDuration = currentMusicDuration();
     }
-
-    const tokens = normalizeTrackText(query).split(/\s+/).filter(token => token.length > 1);
+    const headers = { "X-User-Agent": "GREEN-KARAOKE/0.6.27 (https://github.com/Shopfundgrubetest/green-karaoke-rc)" };
+    const response = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(query), { headers });
+    if (!response.ok) throw new Error(response.status === 429
+      ? "Servizio testi temporaneamente limitato. Riprova più tardi."
+      : "Il servizio testi non è disponibile in questo momento.");
+    const results = await response.json();
+    if (!Array.isArray(results) || !results.length) throw new Error("Non è stato trovato un testo per questo brano.");
+    const tokens = normalizeTrackText(query).split(/\\s+/).filter(token => token.length > 1 && !["karaoke","lyrics","official","video","audio","version","versione"].includes(token));
     const candidates = results.filter(item => {
       const hasWordFile = item.hasWordSync === true && typeof item.lyricsfile === "string";
-      const hasTimedLrc = typeof item.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 1;
-      if (!hasWordFile && !hasTimedLrc && typeof item.plainLyrics !== "string") return false;
-      if (isAdessoTuKaraoke) return (hasWordFile || hasTimedLrc) && normalizeTrackText(item.trackName) === "adesso tu" && normalizeTrackText(item.artistName) === "eros ramazzotti" && targetDuration > 0 && Number.isFinite(Number(item.duration)) && Math.abs(Number(item.duration) - targetDuration) <= 2;
-      if (!isRossettoKaraoke) {
-        if ((hasWordFile || hasTimedLrc) && targetDuration > 0 && (!Number.isFinite(Number(item.duration)) || Math.abs(Number(item.duration) - targetDuration) > 2)) return false;
-        return true;
-      }
-      return normalizeTrackText(item.trackName) === "rossetto e caffe" &&
-        normalizeTrackText(item.artistName) === "sal da vinci" &&
-        Math.abs(Number(item.duration) - targetDuration) <= 2;
+      const hasTimedLrc = typeof item.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 2;
+      if (!hasWordFile && !hasTimedLrc) return false;
+      const duration = Number(item.duration);
+      return !(targetDuration > 0 && Number.isFinite(duration) && Math.abs(duration-targetDuration)>15);
     }).map(item => {
-      const combined = normalizeTrackText(item.trackName) + " " + normalizeTrackText(item.artistName);
-      const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length / tokens.length : 0;
-      const durationDifference = targetDuration > 0 && Number.isFinite(item.duration)
-        ? Math.abs(item.duration - targetDuration) : 0;
-      return { item, score: overlap + (durationDifference === 0 ? 0.35 : 0) + (item.hasWordSync === true ? 1 : 0) };
-    }).sort((x, y) => y.score - x.score);
-
-    if (!candidates.length || (!isRossettoKaraoke && !isAdessoTuKaraoke && candidates[0].score < 0.25)) {
-      throw new Error(isAdessoTuKaraoke ? "Nessun testo sincronizzato verificato per questa precisa base karaoke (titolo, interprete e durata entro 2 secondi). Non applico tempi di un'altra registrazione." : "Nessuna corrispondenza affidabile con testi sincronizzati trovata.");
+      const combined = normalizeTrackText(String(item.trackName||"") + " " + String(item.artistName||""));
+      const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length/tokens.length : 0;
+      const duration = Number(item.duration);
+      const durationPenalty = targetDuration>0 && Number.isFinite(duration) ? Math.abs(duration-targetDuration)/15 : 0.5;
+      return {item,score:overlap + (item.hasWordSync===true?0.35:0) - durationPenalty*0.15};
+    }).sort((a,b)=>b.score-a.score);
+    if (!candidates.length || candidates[0].score < 0.25) {
+      throw new Error("Nessun testo temporizzato abbastanza compatibile. Non carico testi semplici o sincronizzazioni di un'altra versione.");
     }
-    const chosen = candidates[0].item;
-    lyricsSourceDuration = Number(chosen.duration) || 0;
-    // LRCLIB word-sync vive nel Lyricsfile, non nel campo legacy syncedLyrics.
-    // Preferisci il Lyricsfile solo quando il flag ufficiale hasWordSync lo conferma.
-    $("lyricsText").value = chosen.hasWordSync === true && typeof chosen.lyricsfile === "string"
-      ? chosen.lyricsfile
-      : (chosen.syncedLyrics || chosen.plainLyrics || "");
-    if ($("lyricsName")) $("lyricsName").textContent = "Testo sincronizzato verificato: " + chosen.artistName + " – " + chosen.trackName;
-    autoSyncedTrackKey = key;
+    const chosen=candidates[0].item;
+    const content=chosen.hasWordSync===true && typeof chosen.lyricsfile==="string" ? chosen.lyricsfile : chosen.syncedLyrics;
+    const parsed=parseLyricsDocument(content);
+    if (!parsed.lines?.length || !parsed.lines.some(line=>Number.isFinite(line.time))) {
+      throw new Error("Il testo trovato non contiene timestamp utilizzabili.");
+    }
+    lyricsSourceDuration=Number(chosen.duration)||0;
+    $("lyricsText").value=content;
+    if($("lyricsName")) $("lyricsName").textContent="Testo sincronizzato trovato: "+chosen.artistName+" – "+chosen.trackName;
+    autoSyncedTrackKey=key;
     renderLyrics();
-    status("karaokeStatus", chosen.hasWordSync === true ? "Testo LRCLIB con sincronizzazione parola per parola verificato." : typeof chosen.syncedLyrics === "string" ? "Testo LRCLIB sincronizzato per riga. Nessun timestamp parola disponibile." : "Testo LRCLIB non sincronizzato: serve allineamento o importazione temporizzata.");
+    status("karaokeStatus",chosen.hasWordSync===true
+      ? "Testo caricato automaticamente: sincronizzazione parola per parola."
+      : "Testo caricato automaticamente: sincronizzazione per frase. Timestamp parola per parola non disponibili.");
     return true;
-  } catch (error) {
-    status("karaokeStatus", error.message);
+  } catch(error) {
+    status("karaokeStatus",error.message);
+    const stage=$("stageLyrics");
+    if(stage && !lyrics.length) stage.textContent="Testo sincronizzato non trovato. Prova un link/versione diversa.";
     return false;
   } finally {
-    autoSyncLookupInProgress = false;
+    autoSyncLookupInProgress=false;
   }
 }
 function currentMusicElement() {
@@ -636,7 +620,7 @@ function drawPortraitCover(ctx,source,w,h,mirror=true) {
 }
 function drawStageLyrics(ctx,w,h) {
  const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
- if(!states.length)return;
+ if(!states.length){ctx.save();ctx.fillStyle="rgba(0,0,0,.58)";ctx.fillRect(w*.07,h*.84,w*.86,h*.09);ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="800 "+Math.round(w*.032)+"px system-ui, sans-serif";ctx.fillText(lyrics.length?"In attesa del tempo musicale…":"Incolla il link del brano per caricare il testo",w/2,h*.885,w*.8);ctx.restore();return;}
  const fontSize=Math.round(w*0.036),lineHeight=Math.round(fontSize*1.35),maxWidth=w*.86,allRows=[];
  ctx.save();ctx.font="850 "+fontSize+"px system-ui, -apple-system, sans-serif";ctx.textBaseline="middle";ctx.textAlign="left";
  states.forEach(state=>{
@@ -663,7 +647,7 @@ function renderCompositedFrame(now) {
     // e riprende dal punto corretto, senza avanzare in base al tempo di parete.
     const hasMusicClock = activeMusicSource !== "none";
     const elapsed = hasMusicClock ? currentMusicTime() : Math.max(0,(now-backgroundSceneStart)/1000);
-    const next = Math.floor(elapsed/18)%tropicalScenes.length;
+    const next = Math.floor(elapsed/10)%tropicalScenes.length;
     if(next!==backgroundSceneIndex){backgroundSceneIndex=next;status("backgroundStatus","Scena "+(next+1)+" di "+tropicalScenes.length+" – il tramonto tropicale cambia automaticamente.");}
     // Lo sfondo viene disegnato direttamente nel canvas acquisito da MediaRecorder.
     drawTropicalScene(ctx,w,h,now,backgroundSceneIndex);
@@ -752,7 +736,7 @@ async function prepareTropicalBackground() {
   }
   if(!personCanvas){personCanvas=document.createElement("canvas");personCanvas.width=720;personCanvas.height=1280;personContext=personCanvas.getContext("2d");}
   backgroundSceneStart=performance.now();backgroundSceneIndex=0;
-  status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 18 secondi, anche durante la registrazione.");
+  status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 10 secondi, anche durante la registrazione.");
 }
 $("tropicalBackground")?.addEventListener("change",async event=>{
   backgroundEnabled=event.target.checked;
@@ -777,8 +761,8 @@ async function startCamera() {
     // mantiene la traccia microfono associata alla sessione della fotocamera.
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
+        echoCancellation: true,
+        noiseSuppression: true,
         autoGainControl: true
       },
       video: {
@@ -1005,7 +989,7 @@ async function ensureMicrophone() {
   }
   status("recordStatus", "Bitte den Mikrofonzugriff erlauben …");
   micStream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     video: false
   });
   const track = micStream.getAudioTracks()[0];

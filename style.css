@@ -96,3 +96,21 @@ input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
 .lyrics [data-index].upcoming{color:#f5d98a!important;opacity:.98;font-weight:850;outline:1px solid rgba(245,217,138,.35);border-radius:8px;padding:3px 7px}
 .stage-control-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
 .stage-control-button:disabled{opacity:.45}
+
+/* 0.6.29 RC: interfaccia essenziale mobile-first */
+.music-panel,.stage-panel{padding:clamp(14px,4vw,22px)}
+.music-panel>button,.primary-actions button,.lyrics-search button,.local-media>button,.lyrics-import>button,.camera-actions button{width:100%;margin:7px 0}
+.primary-actions,.camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lyrics-search,.local-media,.lyrics-import,.effects-control{margin-top:14px;padding:12px;border:1px solid #294438;border-radius:14px;background:#0e1b14}
+.file-name{display:block;margin:5px 0 10px}
+.stage-lyrics{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:88px;padding:12px 14px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.16)}
+.stage-lyric-current{font-size:clamp(19px,5vw,29px);line-height:1.2;font-weight:900;color:#25e889}
+.stage-lyric-upcoming{display:block;color:#f5d98a!important;font-size:clamp(14px,3.8vw,20px);line-height:1.2;font-weight:800;opacity:1;margin-top:2px}
+.stage-control-bar{top:2.5%;left:2%;right:2%;gap:5px}
+.stage-control-button{flex:1 1 42%;min-height:42px;font-size:clamp(10px,2.8vw,13px);padding:8px 5px}
+.stage-record-export{position:static;transform:none;max-width:none}
+.camera-source{max-height:260px}
+body.stage-fullscreen .music-panel{display:none!important}
+body.stage-fullscreen .stage-panel{padding:0}
+body.stage-fullscreen .camera-actions,body.stage-fullscreen .effects-control,body.stage-fullscreen .stage-help{display:none!important}
+@media(max-width:520px){header{padding:11px 13px}header span{font-size:.72rem}main{padding:9px}.stage-control-button{min-height:40px}.stage-lyrics{left:4%;right:4%;bottom:4%;}}

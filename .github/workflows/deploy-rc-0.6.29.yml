@@ -1,0 +1,36 @@
+name: GREEN KARAOKE 0.6.29 RC preview
+on:
+  push:
+    branches:
+      - recovery/0.6.29-stable-restore-0.6.21
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: green-karaoke-rc-0-6-29-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages-rc
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 0.6.29 recovery branch
+        uses: actions/checkout@v4
+        with:
+          ref: recovery/0.6.29-stable-restore-0.6.21
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload 0.6.29 RC preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: green-karaoke-rc-0629-pages
+          path: .
+      - name: Deploy 0.6.29 RC preview
+        id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: green-karaoke-rc-0629-pages

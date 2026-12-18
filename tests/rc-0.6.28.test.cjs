@@ -72,11 +72,12 @@ test("mobile stage layout remains intact",()=>{
  assert.equal((html.match(/id="stageLyrics"/g)||[]).length,1);
 });
 
-test("service worker bypasses cross-origin API fetches and safely handles offline navigation",()=>{
- assert.match(sw,/url\.origin!==self\.location\.origin\) return/);
- assert.match(sw,/request\.mode==="navigate"/);
- assert.match(sw,/caches\.match\("\.\/index\.html"\)/);
- assert.match(sw,/green-karaoke-131/);
+test("service worker uses same-origin network-first cache and explicit offline fallback",()=>{
+ assert.match(sw,/url\.origin !== self\.location\.origin\) return/);
+ assert.match(sw,/request\.headers\.has\("range"\)/);
+ assert.match(sw,/const CACHE_NAME = "green-karaoke-132"/);
+ assert.match(sw,/await fetch\(request\)/);
+ assert.match(sw,/status: 503/);
 });
 
 test("lyrics search button invokes internal timed lookup, not Google navigation",()=>{

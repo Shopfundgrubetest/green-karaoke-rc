@@ -453,7 +453,7 @@ function syncLyrics() {
   const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,time-lyricsOffsetSeconds));
   const byLine=new Map(states.map(s=>[s.lineIndex,s]));
   const currentIndex=states.length?states[states.length-1].lineIndex:-1;
-  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),currentIndex,2.4);
+  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),currentIndex);
   const rows=box.querySelectorAll("[data-index]");
   rows.forEach((row,i)=>{
     const rowState=byLine.get(i);
@@ -488,7 +488,7 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
   stage.append(row);
  });
  const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
- const preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
+ const preview=nextLyricPreview(time,last?last.lineIndex:-1);
  if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
 }
 
@@ -648,7 +648,7 @@ function drawStageLyrics(ctx,w,h) {
  const visible=allRows.slice(-4),boxHeight=visible.length*lineHeight+Math.round(h*.025),top=h*.95-boxHeight;
  ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
  visible.forEach((items,ri)=>{let x=w*.07;const y=top+lineHeight*(ri+.5)+Math.round(h*.012);items.forEach(item=>{ctx.fillStyle=item.color;ctx.fillText(item.text,x,y);x+=item.width;});});
- const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
+ const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1);
  if(preview){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#f5d98a";ctx.textAlign="center";ctx.fillText(preview.line.text||"",w/2,top-Math.round(fontSize*.72),maxWidth);}
  ctx.restore();
 }

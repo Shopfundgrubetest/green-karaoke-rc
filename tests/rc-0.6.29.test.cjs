@@ -20,7 +20,7 @@ test("the lyrics search button invokes internal timed lookup",()=>{
  const handler=app.slice(i,j);
  assert.match(handler,/autoLoadSyncedLyrics\(\)/);
  assert.doesNotMatch(handler,/google\.com\/search/);
- assert.match(handler,/currentMusicDuration\(\) > 0/);
+ assert.doesNotMatch(handler,/currentMusicDuration\(\) > 0/);\n assert.match(app,/if \(activeMusicSource === "youtube" && \(!ytReady \|\| !\(targetDuration > 0\)\)\)/);
 });
 test("provider order is Karalyr then LRCLIB",()=>{
  const i=app.indexOf("async function autoLoadSyncedLyrics"),j=app.indexOf("function currentMusicElement",i);

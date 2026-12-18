@@ -441,7 +441,7 @@ click("resetLyricsOffset",()=>{applyLyricsOffset(0,true);status("syncStatus","Of
 
 function buildDiagnosticReport(){
  const tracks=recordingStream?.getTracks?.()||[],file=recordingExportFile,now=new Date().toISOString();
- return {generatedAt:now,appVersion:"0.6.21 RC",commit:"3f7db34a44a529f805bd5b30622d3fb9c382a172",userAgent:navigator.userAgent,platform:navigator.platform||"",language:navigator.language||"",screen:{width:screen.width,height:screen.height,pixelRatio:devicePixelRatio||1},cameraTracks:cameraStream?.getVideoTracks?.().map(t=>({label:t.label,readyState:t.readyState,enabled:t.enabled}))||[],musicSource:activeMusicSource,musicTime:currentMusicTime(),musicDuration:currentMusicDuration(),lyricsMode:lyricsSyncMode,lyricsLines:lyrics.length,wordCount:lyrics.reduce((n,l)=>n+(l.words?.length||0),0),offsetSeconds:lyricsOffsetSeconds,trackKey:trackSearchQuery(),audioContextState:audioContext?.state||"not-created",microphoneTracks:micStream?.getAudioTracks?.().map(t=>({label:t.label,enabled:t.enabled,readyState:t.readyState}))||[],mixerTracks:audioMixDestination?.stream?.getAudioTracks?.().map(t=>({enabled:t.enabled,readyState:t.readyState}))||[],recorderState:recorder?.state||"inactive",recorderMime:recorder?.mimeType||null,recordingTracks:tracks.map(t=>({kind:t.kind,enabled:t.enabled,readyState:t.readyState})),finalFile:file?{name:file.name,type:file.type,size:file.size}:null,recordingFinalizing,backgroundEnabled,sceneIndex:backgroundSceneIndex};
+ return {generatedAt:now,appVersion:"0.6.28 RC",commit:"3f7db34a44a529f805bd5b30622d3fb9c382a172",userAgent:navigator.userAgent,platform:navigator.platform||"",language:navigator.language||"",screen:{width:screen.width,height:screen.height,pixelRatio:devicePixelRatio||1},cameraTracks:cameraStream?.getVideoTracks?.().map(t=>({label:t.label,readyState:t.readyState,enabled:t.enabled}))||[],musicSource:activeMusicSource,musicTime:currentMusicTime(),musicDuration:currentMusicDuration(),lyricsMode:lyricsSyncMode,lyricsLines:lyrics.length,wordCount:lyrics.reduce((n,l)=>n+(l.words?.length||0),0),offsetSeconds:lyricsOffsetSeconds,trackKey:trackSearchQuery(),audioContextState:audioContext?.state||"not-created",microphoneTracks:micStream?.getAudioTracks?.().map(t=>({label:t.label,enabled:t.enabled,readyState:t.readyState}))||[],mixerTracks:audioMixDestination?.stream?.getAudioTracks?.().map(t=>({enabled:t.enabled,readyState:t.readyState}))||[],recorderState:recorder?.state||"inactive",recorderMime:recorder?.mimeType||null,recordingTracks:tracks.map(t=>({kind:t.kind,enabled:t.enabled,readyState:t.readyState})),finalFile:file?{name:file.name,type:file.type,size:file.size}:null,recordingFinalizing,backgroundEnabled,sceneIndex:backgroundSceneIndex};
 }
 click("exportDiagnostics",()=>{try{const data=JSON.stringify(buildDiagnosticReport(),null,2),blob=new Blob([data],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="green-karaoke-diagnostics-"+Date.now()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status("diagnosticExportStatus","Rapporto JSON generato. Controlla i download del browser.");}catch(error){status("diagnosticExportStatus","Esportazione diagnostica fallita: "+error.message);}});
 
@@ -453,7 +453,7 @@ function syncLyrics() {
   const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,time-lyricsOffsetSeconds));
   const byLine=new Map(states.map(s=>[s.lineIndex,s]));
   const currentIndex=states.length?states[states.length-1].lineIndex:-1;
-  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),currentIndex,2.4);
+  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),currentIndex);
   const rows=box.querySelectorAll("[data-index]");
   rows.forEach((row,i)=>{
     const rowState=byLine.get(i);
@@ -472,7 +472,7 @@ function syncLyrics() {
   if(diagnostic){const mic=micStream?.getAudioTracks().find(t=>t.readyState==="live");const mixed=audioMixDestination?.stream?.getAudioTracks?.()||[];const tracks=recordingStream?.getTracks?.()||[];const file=recordingExportFile;diagnostic.textContent="Sorgente: "+activeMusicSource+" · tempo: "+time.toFixed(2)+" s · riga: "+(state.lineIndex+1)+" · parola: "+(state.word?.text?.trim()||"—")+" · sync: "+state.mode+" · offset: "+lyricsOffsetSeconds.toFixed(2)+" s · AudioContext: "+(audioContext?.state||"non attivo")+" · mic: "+(mic?"attivo":"non attivo")+" · mixer: "+mixed.length+" tracce · recorder: "+(recorder?.state||"inattivo")+" · stream: "+tracks.length+" tracce · file: "+(file?file.size+" byte / "+file.type:"non finalizzato");}
 }
 function nextLyricPreview(time,afterIndex,leadSeconds=2.4){
- const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time&&line.time-time<=leadSeconds);
+ const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time);
  return index>=0?{index,line:lyrics[index]}:null;
 }
 function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds))){
@@ -485,7 +485,7 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
   stage.append(row);
  });
  const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
- const preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
+ const preview=nextLyricPreview(time,last?last.lineIndex:-1);
  if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
 }
 
@@ -658,7 +658,7 @@ function renderCompositedFrame(now) {
   if(backgroundEnabled){
     const recordingActive = !!(recorder && recorder.state === "recording");
     const elapsed = recordingActive && recordingStartedAt ? (now-recordingStartedAt)/1000 : (now-backgroundSceneStart)/1000;
-    const next = Math.floor(elapsed/18)%tropicalScenes.length;
+    const musicTime=currentMusicTime();\n    const next = currentMusicDuration()>0 ? Math.floor(musicTime/10)%tropicalScenes.length : Math.floor(elapsed/10)%tropicalScenes.length;
     if(next!==backgroundSceneIndex){backgroundSceneIndex=next;status("backgroundStatus","Scena "+(next+1)+" di "+tropicalScenes.length+" – il tramonto tropicale cambia automaticamente.");}
     // Lo sfondo viene disegnato direttamente nel canvas acquisito da MediaRecorder.
     drawTropicalScene(ctx,w,h,now,backgroundSceneIndex);
@@ -747,7 +747,7 @@ async function prepareTropicalBackground() {
   }
   if(!personCanvas){personCanvas=document.createElement("canvas");personCanvas.width=720;personCanvas.height=1280;personContext=personCanvas.getContext("2d");}
   backgroundSceneStart=performance.now();backgroundSceneIndex=0;
-  status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 18 secondi, anche durante la registrazione.");
+  status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 10 secondi, anche durante la registrazione.");
 }
 $("tropicalBackground")?.addEventListener("change",async event=>{
   backgroundEnabled=event.target.checked;

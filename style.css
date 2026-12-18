@@ -96,3 +96,17 @@ input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
 .lyrics [data-index].upcoming{color:#f5d98a!important;opacity:.98;font-weight:850;outline:1px solid rgba(245,217,138,.35);border-radius:8px;padding:3px 7px}
 .stage-control-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
 .stage-control-button:disabled{opacity:.45}
+
+/* RC 0.6.26 — comandi registrazione sempre in alto */
+.recording-hub{position:sticky;top:0;z-index:100;background:#102019;border:1px solid #25cf83;padding:12px;margin:0 0 14px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.recording-hub h1{font-size:1rem;letter-spacing:.08em;margin:0 0 8px;color:#25cf83}
+.recording-main-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.recording-main-actions button{min-width:0;min-height:54px;margin:0;padding:9px 5px;font-size:clamp(11px,2.7vw,15px);line-height:1.15;white-space:normal}
+.record-primary{background:#25cf83;color:#062015}.record-secondary{background:#e1b84b;color:#241a00}.record-stop{background:#d94c4c;color:#fff}.record-save{background:#347bd5;color:#fff}
+.recording-main-actions button:disabled{opacity:.38;filter:saturate(.4)}
+.recording-sub-actions{display:flex;gap:8px;margin-top:8px}.recording-sub-actions button{flex:1;margin:0;padding:10px 8px;font-size:12px}
+.recording-status{font-size:.82rem;margin:7px 0 0}.recording-hub>a{font-size:.85rem}
+.photo-library-preview{margin-top:8px;max-height:220px;overflow:auto}.photo-library-preview video,.photo-library-preview img{max-width:100%;max-height:210px;object-fit:contain}
+.advanced-tools{margin:0 0 16px}.advanced-tools>summary{cursor:pointer;list-style:none;padding:12px 14px;border-radius:13px;background:#20382b;color:#c8e8d5;font-weight:750}.advanced-tools>summary::-webkit-details-marker{display:none}
+@media(max-width:390px){.recording-hub{padding:9px}.recording-main-actions{gap:5px}.recording-main-actions button{min-height:50px;padding:7px 3px;font-size:10.5px}.recording-sub-actions button{font-size:11px}}
+@media(min-width:700px){.recording-main-actions{max-width:780px}.recording-main-actions button{font-size:15px}}

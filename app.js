@@ -54,6 +54,7 @@ const LYRICS_OFFSET_KEY = "green-karaoke-lyrics-offset-v1";
 let plainLines = [];
 let mediaUrl = null;
 let animationFrame = null;
+let stagePreviewFrame = null;
 let cameraVideoFrameCallbackId = null;
 let lastCanvasFrameAt = 0;
 let activeLyricIndex = -1;
@@ -736,6 +737,16 @@ function drawTropicalScene(ctx,w,h,now,scene) {
   drawPalm(ctx,-15,h*.39,1.0,.045*Math.sin(phase*.7));
   drawPalm(ctx,w+22,h*.52,.56,-.05*Math.sin(phase*.6+1));
 }
+function drawStagePreview(now=performance.now()) {
+  if(cameraStream)return;
+  const canvas=$("tropicalStageCanvas");
+  if(canvas){
+    const ctx=canvas.getContext("2d");
+    if(backgroundEnabled)drawTropicalScene(ctx,canvas.width,canvas.height,now,backgroundSceneIndex);
+    else{ctx.fillStyle="#07120e";ctx.fillRect(0,0,canvas.width,canvas.height);}
+  }
+  stagePreviewFrame=requestAnimationFrame(drawStagePreview);
+}
 function drawPortraitCover(ctx,source,w,h,mirror=true) {
   const sw=source.videoWidth||source.naturalWidth||source.width;
   const sh=source.videoHeight||source.naturalHeight||source.height;
@@ -913,6 +924,7 @@ async function startCamera() {
     preview.hidden = false;
     await preview.play();
 
+    if(stagePreviewFrame){cancelAnimationFrame(stagePreviewFrame);stagePreviewFrame=null;}
     ensureCanvas();
     try {
       await prepareTropicalBackground();
@@ -1418,6 +1430,8 @@ click("stopCamera", async () => {
     recordingStream = null;
   }
   if (animationFrame) cancelAnimationFrame(animationFrame);
+  if (stagePreviewFrame) cancelAnimationFrame(stagePreviewFrame);
+  stagePreviewFrame=null;
   const framePreview=$("cameraPreview");
   if(cameraVideoFrameCallbackId!==null&&typeof framePreview?.cancelVideoFrameCallback==="function") framePreview.cancelVideoFrameCallback(cameraVideoFrameCallbackId);
   cameraVideoFrameCallbackId=null;
@@ -1441,7 +1455,11 @@ window.addEventListener("beforeunload", () => {
   if (mediaUrl) URL.revokeObjectURL(mediaUrl);
   if (recordingUrl) URL.revokeObjectURL(recordingUrl);
   if (animationFrame) cancelAnimationFrame(animationFrame);
+  if (stagePreviewFrame) cancelAnimationFrame(stagePreviewFrame);
 });
+
+backgroundEnabled=$("tropicalBackground")?.checked!==false;
+if($("tropicalStageCanvas"))drawStagePreview();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => {

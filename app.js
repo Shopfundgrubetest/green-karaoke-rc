@@ -195,7 +195,7 @@ function loadYouTube(id) {
     activeLyricIndex = -1;
     if ($("lyricsText")) $("lyricsText").value = "";
     if ($("lyricsDisplay")) $("lyricsDisplay").textContent = "Ricerca del testo per il nuovo brano in corso …";
-    updateStageLyrics(null, [], -1, null);
+    $("stageLyrics")?.replaceChildren();
   }
   activeMusicSource = "youtube";
   videoId = id;
@@ -572,6 +572,12 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
  const stage=$("stageLyrics");if(!stage)return;stage.replaceChildren();
  const activeIndex=currentIndex>=0?currentIndex:(states.length?states[states.length-1].lineIndex:state.lineIndex);
  const line=lyrics[activeIndex];
+ if(!line&&!lyrics.length){
+  const message=document.createElement("div");
+  message.className="stage-lyric-upcoming";
+  message.textContent="Testo sincronizzato non trovato. Importa un file .LRC o Lyricsfile nelle Opzioni avanzate.";
+  stage.append(message);
+ }
  if(line){
   const current=document.createElement("div");current.className="stage-lyric-current";
   if(line.words?.length){

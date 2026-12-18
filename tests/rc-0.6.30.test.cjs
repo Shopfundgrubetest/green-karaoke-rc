@@ -232,7 +232,7 @@ test("0.6.31 sends only provider-specific CORS identification headers",()=>{
  assert.doesNotMatch(fn,/const headers = \{\s*"X-User-Agent"[\s\S]*?"X-Karalyr-Client"/);
 });
 test("stage lyrics prompt can start search or guide the user to the title and artist field",()=>{
- assert.match(app,/\\$\\("stageLyrics"\\)\\?\\.addEventListener\\("click"/);
+ assert.ok(app.includes('$("stageLyrics")?.addEventListener("click"'));
  assert.match(app,/Prima inserisci titolo e interprete nel campo/);
  assert.match(app,/autoLoadSyncedLyrics\\(\\);/);
 });

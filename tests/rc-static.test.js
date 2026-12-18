@@ -1,0 +1,71 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const app = fs.readFileSync("app.js", "utf8");
+const html = fs.readFileSync("index.html", "utf8");
+const css = fs.readFileSync("style.css", "utf8");
+const sw = fs.readFileSync("sw.js", "utf8");
+const engine = fs.readFileSync("lyrics-engine.js", "utf8");
+
+test("recording controls are connected to the original recording functions", () => {
+  assert.match(app, /click\("recordStart",\s*startKaraokeRecording\)/);
+  assert.match(app, /click\("recordPauseResume"/);
+  assert.match(app, /click\("recordStop",\s*stopKaraoke\)/);
+  assert.match(app, /click\("recordExport",\s*exportRecordingToPhotos\)/);
+});
+
+test("next timed phrase remains visible throughout the current phrase", () => {
+  assert.match(app, /function nextLyricPreview\(time,afterIndex\)/);
+  assert.match(app, /line\.time>time\);/);
+  assert.doesNotMatch(app, /line\.time-time<=leadSeconds/);
+  assert.match(app, /nextLyricPreview\(time,last\?last\.lineIndex:-1\)/);
+  assert.match(app, /nextLyricPreview\(Math\.max\(0,time-lyricsOffsetSeconds\),currentIndex\)/);
+});
+
+test("lyrics use the active music source clock and do not fabricate word end times", () => {
+  assert.match(app, /function currentMusicTime\(\)/);
+  assert.match(app, /window\.setInterval\(syncLyrics,\s*50\)/);
+  assert.match(engine, /w\.end===null\?null/);
+  assert.match(engine, /Number\.isFinite\(w\.end\)/);
+});
+
+test("canvas recording includes a video track and the selected audio path", () => {
+  assert.match(app, /canvas\.captureStream\(30\)/);
+  assert.match(app, /new MediaStream\(\[\.\.\.videoTracks, \.\.\.audioTracks\]\)/);
+  assert.match(app, /sessionRecorder\.ondataavailable/);
+  assert.match(app, /sessionRecorder\.onstop/);
+  assert.match(app, /sessionRecorder\.start\(1000\)/);
+});
+
+test("final export becomes available only after a finalized recording URL exists", () => {
+  assert.match(app, /ready=!!recordingUrl&&!finalizing/);
+  assert.match(app, /if\(save\)save\.disabled=!ready/);
+  assert.match(app, /new Blob\(sessionChunks/);
+});
+
+test("five tropical scenes and selfie segmentation are preserved", () => {
+  assert.match(app, /const tropicalScenes = \[/);
+  assert.match(app, /new SelfieSegmentation/);
+  assert.match(app, /captureStream\(30\)/);
+  const sceneBlock = app.match(/const tropicalScenes = \[([\s\S]*?)\n\];/);
+  assert.ok(sceneBlock, "tropical scene array exists");
+  assert.equal((sceneBlock[1].match(/sky1:/g) || []).length, 5);
+});
+
+test("top interface is present, advanced tools start closed, and German info box is absent", () => {
+  for (const id of ["recordStart","recordPauseResume","recordStop","recordExport","watchPhotos","advancedToggle"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /<details class="advanced-tools" id="advancedTools">/);
+  assert.doesNotMatch(html, /Wichtig: Beim Start der Kamera/);
+  assert.match(html, /UPDATE 0\.6\.27 RC/);
+  assert.match(html, /app\.js\?v=127/);
+  assert.match(sw, /green-karaoke-127/);
+  assert.match(css, /\.recording-main-actions/);
+});
+
+test("recording control IDs are unique", () => {
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(ids.length, new Set(ids).size, "duplicate HTML id found");
+});

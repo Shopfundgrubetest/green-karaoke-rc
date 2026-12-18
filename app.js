@@ -237,7 +237,14 @@ function normalizeTrackText(text) {
 }
 
 function trackSearchQuery() {
-  return value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
+  const supplied = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
+  if (supplied) return supplied;
+  // Se l’utente incolla soltanto il link, usa il titolo restituito dal player YouTube.
+  // Elimina le etichette tipiche delle basi karaoke prima della ricerca LRCLIB.
+  let title = "";
+  try { title = yt?.getVideoData?.()?.title || ""; } catch (error) {}
+  return title.replace(/\b(karaoke|instrumental|backing track|lyrics|official video|official audio)\b/gi, " ")
+    .replace(/[\[\]()]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 async function autoLoadSyncedLyrics() {
@@ -297,7 +304,7 @@ async function autoLoadSyncedLyrics() {
     const candidates = results.filter(item => {
       const hasWordFile = item.hasWordSync === true && typeof item.lyricsfile === "string";
       const hasTimedLrc = typeof item.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 1;
-      if (!hasWordFile && !hasTimedLrc && typeof item.plainLyrics !== "string") return false;
+      if (!hasWordFile && !hasTimedLrc) return false;
       if (isAdessoTuKaraoke) return (hasWordFile || hasTimedLrc) && normalizeTrackText(item.trackName) === "adesso tu" && normalizeTrackText(item.artistName) === "eros ramazzotti" && targetDuration > 0 && Number.isFinite(Number(item.duration)) && Math.abs(Number(item.duration) - targetDuration) <= 2;
       if (!isRossettoKaraoke) {
         if ((hasWordFile || hasTimedLrc) && targetDuration > 0 && (!Number.isFinite(Number(item.duration)) || Math.abs(Number(item.duration) - targetDuration) > 2)) return false;
@@ -450,14 +457,15 @@ function syncLyrics() {
   if(!box)return;
   const time=currentMusicTime();
   const state=lyricRenderState(time);
-  const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,time-lyricsOffsetSeconds));
-  const byLine=new Map(states.map(s=>[s.lineIndex,s]));
-  const currentIndex=states.length?states[states.length-1].lineIndex:-1;
-  const preview=nextLyricPreview(Math.max(0,time-lyricsOffsetSeconds),currentIndex,2.4);
+  const lyricTime=Math.max(0,time-lyricsOffsetSeconds);
+  const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},lyricTime);
+  const currentIndex=states.length?states[states.length-1].lineIndex:state.lineIndex;
+  const currentState=states.length?states[states.length-1]:null;
+  const preview=nextLyricPreview(lyricTime,currentIndex);
   const rows=box.querySelectorAll("[data-index]");
   rows.forEach((row,i)=>{
-    const rowState=byLine.get(i);
-    row.classList.toggle("active",!!rowState);
+    const rowState=states.find(s=>s.lineIndex===i);
+    row.classList.toggle("active",i===currentIndex);
     row.classList.toggle("upcoming",!!preview&&preview.index===i);
     row.querySelectorAll("[data-word-index]").forEach((span,j)=>{
       const active=!!rowState&&j===rowState.wordIndex;
@@ -466,29 +474,40 @@ function syncLyrics() {
       span.classList.toggle("word-done",done);
     });
   });
-  activeLyricIndex=state.lineIndex;
-  updateStageLyrics(state,states);
+  activeLyricIndex=currentIndex;
+  updateStageLyrics(currentState||state,states,currentIndex,preview);
   const diagnostic=$("wordSyncDiagnostic");
   if(diagnostic){const mic=micStream?.getAudioTracks().find(t=>t.readyState==="live");const mixed=audioMixDestination?.stream?.getAudioTracks?.()||[];const tracks=recordingStream?.getTracks?.()||[];const file=recordingExportFile;diagnostic.textContent="Sorgente: "+activeMusicSource+" · tempo: "+time.toFixed(2)+" s · riga: "+(state.lineIndex+1)+" · parola: "+(state.word?.text?.trim()||"—")+" · sync: "+state.mode+" · offset: "+lyricsOffsetSeconds.toFixed(2)+" s · AudioContext: "+(audioContext?.state||"non attivo")+" · mic: "+(mic?"attivo":"non attivo")+" · mixer: "+mixed.length+" tracce · recorder: "+(recorder?.state||"inattivo")+" · stream: "+tracks.length+" tracce · file: "+(file?file.size+" byte / "+file.type:"non finalizzato");}
 }
-function nextLyricPreview(time,afterIndex,leadSeconds=2.4){
- const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time)&&line.time>time&&line.time-time<=leadSeconds);
- return index>=0?{index,line:lyrics[index]}:null;
+function nextLyricPreview(time,afterIndex){
+ // Mostra sempre la riga immediatamente successiva: non aspettare gli ultimi 2,4 secondi.
+ const index=lyrics.findIndex((line,i)=>i>afterIndex&&Number.isFinite(line.time));
+ if(index>=0)return {index,line:lyrics[index]};
+ // Prima dell’inizio del brano, la prima riga temporizzata è l’anteprima.
+ if(afterIndex<0){const first=lyrics.findIndex(line=>Number.isFinite(line.time));if(first>=0)return {index:first,line:lyrics[first]};}
+ return null;
 }
-function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds))){
+function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},Math.max(0,currentMusicTime()-lyricsOffsetSeconds)),currentIndex=-1,preview=null){
  const stage=$("stageLyrics");if(!stage)return;stage.replaceChildren();
- states.forEach(item=>{
-  const line=lyrics[item.lineIndex];if(!line)return;
-  const row=document.createElement("div");row.className="stage-lyric-line";
-  if(line.words?.length)line.words.forEach((word,index)=>{const span=document.createElement("span");span.className="stage-lyric-word "+(index===item.wordIndex?"word-active":item.wordIndex>=0&&index<item.wordIndex?"word-done":"");span.textContent=word.text;row.append(span);});
-  else row.textContent=line.text||"";
-  stage.append(row);
- });
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),last=states[states.length-1];
- const preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
- if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
+ const activeIndex=currentIndex>=0?currentIndex:(states.length?states[states.length-1].lineIndex:state.lineIndex);
+ const line=lyrics[activeIndex];
+ if(line){
+  const current=document.createElement("div");current.className="stage-lyric-current";
+  if(line.words?.length){
+   const active=states.find(item=>item.lineIndex===activeIndex);
+   line.words.forEach((word,index)=>{
+    const span=document.createElement("span");
+    span.className="stage-lyric-word "+(active&&index===active.wordIndex?"word-active":active&&active.wordIndex>=0&&index<active.wordIndex?"word-done":"");
+    span.textContent=word.text;current.append(span);
+   });
+  } else current.textContent=line.text||"";
+  stage.append(current);
+ }
+ const next=preview||nextLyricPreview(Math.max(0,currentMusicTime()-lyricsOffsetSeconds),activeIndex);
+ if(next&&next.index!==activeIndex){
+  const upcoming=document.createElement("div");upcoming.className="stage-lyric-upcoming";upcoming.textContent=next.line.text||"";stage.append(upcoming);
+ }
 }
-
 window.setInterval(syncLyrics, 50);
 
 ["songSearch", "lyricsSearch"].forEach(id => {

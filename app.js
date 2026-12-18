@@ -303,7 +303,7 @@ function rankTimedLyrics(items, query, duration) {
   // non un prerequisito: molti utenti cercano il testo prima di avviare la base.
   const variants = [...new Set([
     String(query || ""),
-    String(query || "").split(/\\s+[–—-]\\s+/).slice(-1)[0]
+    String(query || "").split(/\s+[–—-]\s+/).slice(-1)[0]
   ].map(value => normalizeTrackText(value)).filter(Boolean))];
   if (!variants.length) return [];
   return (Array.isArray(items) ? items : []).filter(item => {
@@ -313,12 +313,12 @@ function rankTimedLyrics(items, query, duration) {
       normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName) &&
       (!(Number(duration) > 0) || Math.abs(itemDuration - Number(duration)) <= 8);
   }).map(item => {
-    const titleTokens = normalizeTrackText(item.trackName).split(/\\s+/).filter(token => token.length > 1);
-    const artistTokens = normalizeTrackText(item.artistName).split(/\\s+/).filter(token => token.length > 1);
+    const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
+    const artistTokens = normalizeTrackText(item.artistName).split(/\s+/).filter(token => token.length > 1);
     const combinedTokens = [...new Set([...titleTokens, ...artistTokens])];
     const title = normalizeTrackText(item.trackName);
     const overlaps = variants.map(variant => {
-      const tokens = variant.split(/\\s+/).filter(token => token.length > 1);
+      const tokens = variant.split(/\s+/).filter(token => token.length > 1);
       const matched = tokens.filter(token => combinedTokens.includes(token)).length;
       const titleMatched = tokens.filter(token => titleTokens.includes(token)).length;
       return {

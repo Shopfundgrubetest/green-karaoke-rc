@@ -89,6 +89,10 @@ input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
 .advanced-tools section{margin:12px 0}
 @media(max-width:520px){header{padding:12px 14px;align-items:center}header b{font-size:1rem}header span{font-size:.75rem;text-align:right}main{padding:10px}section{border-radius:16px}button{max-width:100%}.filebox button{width:100%;margin:8px 0}}
 
-/* RC karaoke timing: show the next phrase only shortly before its cue, consistently in both lyric views. */
-.lyrics [data-index].upcoming{color:#f5d98a!important;opacity:.9;font-weight:800;outline:1px solid rgba(245,217,138,.28);border-radius:8px;padding:2px 6px}
-.stage-lyric-upcoming{color:#f5d98a!important;opacity:.92;font-size:.78em;margin-top:8px;text-shadow:0 1px 4px #000}
+/* Two-line karaoke: active phrase remains primary; next phrase is a distinct lower cue. */
+.stage-lyrics{flex-direction:column;gap:7px;min-height:3.8em;padding:12px 14px}
+.stage-lyric-line{font-size:1em;line-height:1.25}
+.stage-lyric-upcoming{display:block;color:#f5d98a!important;opacity:.98;font-size:.76em;line-height:1.2;margin-top:2px}
+.lyrics [data-index].upcoming{color:#f5d98a!important;opacity:.98;font-weight:850;outline:1px solid rgba(245,217,138,.35);border-radius:8px;padding:3px 7px}
+.stage-control-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.stage-control-button:disabled{opacity:.45}

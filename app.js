@@ -260,9 +260,9 @@ async function resolveYouTubeTrack(rawUrl) {
 }
 
 async function autoLoadSyncedLyrics(queryOverride = "") {
-  const query = String(queryOverride || trackSearchQuery()).trim();
-  if (!query || autoSyncLookupInProgress) return false;
-  const key = (videoId || query).toLowerCase();
+  const rawQuery = String(queryOverride || trackSearchQuery()).trim();
+  if (!rawQuery || autoSyncLookupInProgress) return false;
+  const key = (videoId || rawQuery).toLowerCase();
   if (autoSyncedTrackKey === key && lyrics.length && lyrics.some(line => Number.isFinite(line.time))) return true;
   autoSyncLookupInProgress = true;
   status("karaokeStatus", "Cerco automaticamente un testo con tempi di sincronizzazione…");
@@ -272,14 +272,33 @@ async function autoLoadSyncedLyrics(queryOverride = "") {
       await new Promise(resolve => window.setTimeout(resolve, 200));
       targetDuration = currentMusicDuration();
     }
+    // I titoli dei video karaoke spesso aggiungono "Versione Karaoke", il canale
+    // o altre note: cerchiamo prima il titolo pulito e poi artista + titolo.
+    const cleaned = rawQuery
+      .replace(/\\s*[-–|]\\s*(versione\\s+)?karaoke.*$/i, "")
+      .replace(/\\s*\\((?:official|video|audio|karaoke|lyrics|versione)[^)]*\\)/ig, "")
+      .replace(/\\s*\\[[^\\]]*(?:karaoke|lyrics|official)[^\\]]*\\]/ig, "")
+      .replace(/\\s+/g, " ").trim();
+    const parts = cleaned.split(/\\s+[-–|]\\s+/);
+    const artistHint = parts.length > 1 ? parts[0].trim() : "";
+    const trackHint = parts.length > 1 ? parts.slice(1).join(" ").trim() : cleaned;
+    const queries = [...new Set([trackHint, [trackHint, artistHint].filter(Boolean).join(" "), cleaned, rawQuery].filter(Boolean))];
     const headers = { "X-User-Agent": "GREEN-KARAOKE/0.6.27 (https://github.com/Shopfundgrubetest/green-karaoke-rc)" };
-    const response = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(query), { headers });
-    if (!response.ok) throw new Error(response.status === 429
-      ? "Servizio testi temporaneamente limitato. Riprova più tardi."
-      : "Il servizio testi non è disponibile in questo momento.");
-    const results = await response.json();
-    if (!Array.isArray(results) || !results.length) throw new Error("Non è stato trovato un testo per questo brano.");
-    const tokens = normalizeTrackText(query).split(/\\s+/).filter(token => token.length > 1 && !["karaoke","lyrics","official","video","audio","version","versione"].includes(token));
+    const resultsById = new Map();
+    for (const query of queries) {
+      const response = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(query), { headers });
+      if (!response.ok) {
+        if (response.status === 429) throw new Error("Servizio testi temporaneamente limitato. Riprova più tardi.");
+        continue;
+      }
+      const results = await response.json();
+      if (Array.isArray(results)) results.forEach(item => resultsById.set(item.id || (item.trackName+"|"+item.artistName+"|"+item.duration), item));
+      if (resultsById.size) break;
+    }
+    const results = [...resultsById.values()];
+    if (!results.length) throw new Error("Non è stato trovato un testo per questo brano.");
+    const tokens = normalizeTrackText(trackHint + " " + artistHint).split(/\\s+/)
+      .filter(token => token.length > 1 && !["karaoke","lyrics","official","video","audio","version","versione","academy","italia"].includes(token));
     const candidates = results.filter(item => {
       const hasWordFile = item.hasWordSync === true && typeof item.lyricsfile === "string";
       const hasTimedLrc = typeof item.syncedLyrics === "string" && parseLrc(item.syncedLyrics).length >= 2;
@@ -287,14 +306,18 @@ async function autoLoadSyncedLyrics(queryOverride = "") {
       const duration = Number(item.duration);
       return !(targetDuration > 0 && Number.isFinite(duration) && Math.abs(duration-targetDuration)>15);
     }).map(item => {
-      const combined = normalizeTrackText(String(item.trackName||"") + " " + String(item.artistName||""));
+      const track = normalizeTrackText(String(item.trackName||""));
+      const artist = normalizeTrackText(String(item.artistName||""));
+      const combined = track + " " + artist;
       const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length/tokens.length : 0;
+      const titleMatch = normalizeTrackText(trackHint).length > 2 && track.includes(normalizeTrackText(trackHint)) ? 0.6 : 0;
+      const artistMatch = artistHint && artist.includes(normalizeTrackText(artistHint)) ? 0.35 : 0;
       const duration = Number(item.duration);
       const durationPenalty = targetDuration>0 && Number.isFinite(duration) ? Math.abs(duration-targetDuration)/15 : 0.5;
-      return {item,score:overlap + (item.hasWordSync===true?0.35:0) - durationPenalty*0.15};
-    }).sort((a,b)=>b.score-a.score);
-    if (!candidates.length || candidates[0].score < 0.25) {
-      throw new Error("Nessun testo temporizzato abbastanza compatibile. Non carico testi semplici o sincronizzazioni di un'altra versione.");
+      return {item,score:overlap + titleMatch + artistMatch + (item.hasWordSync===true?0.35:0) - durationPenalty*0.15};
+    }).sort((x,y)=>y.score-x.score);
+    if (!candidates.length || candidates[0].score < 0.45) {
+      throw new Error("Non ho trovato un testo temporizzato affidabile per questa versione. Non carico testi non sincronizzati o di un'altra canzone.");
     }
     const chosen=candidates[0].item;
     const content=chosen.hasWordSync===true && typeof chosen.lyricsfile==="string" ? chosen.lyricsfile : chosen.syncedLyrics;
@@ -314,7 +337,7 @@ async function autoLoadSyncedLyrics(queryOverride = "") {
   } catch(error) {
     status("karaokeStatus",error.message);
     const stage=$("stageLyrics");
-    if(stage && !lyrics.length) stage.textContent="Testo sincronizzato non trovato. Prova un link/versione diversa.";
+    if(stage && !lyrics.length) stage.textContent="Testo sincronizzato non trovato. Prova un'altra versione del brano.";
     return false;
   } finally {
     autoSyncLookupInProgress=false;

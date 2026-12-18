@@ -200,3 +200,14 @@ test("0.6.31 splits title and artist into meaningful search tokens",()=>{
  assert.deepEqual(parts,["Laura Pausini","La solitudine"]);
  assert.deepEqual(parts[1].split(/\s+/),["La","solitudine"]);
 });
+
+test("0.6.31 does not discard timed lyrics only because karaoke duration differs",()=>{
+ const i=app.indexOf("function rankTimedLyrics"),j=app.indexOf("async function autoLoadSyncedLyrics",i),fn=app.slice(i,j);
+ assert.doesNotMatch(fn,/Math\.abs\(itemDuration\s*-\s*Number\(duration\)\)\s*<=\s*8/);
+ assert.match(fn,/durationDifference/);
+});
+test("0.6.31 validates lyric coverage against the matched source track duration",()=>{
+ const i=app.indexOf("async function autoLoadSyncedLyrics"),j=app.indexOf("function currentMusicElement",i),fn=app.slice(i,j);
+ assert.match(fn,/const validationDuration = Number\(item\.duration\) \|\| targetDuration/);
+ assert.match(fn,/const effectiveDuration = Number\(chosen\.duration\) \|\| targetDuration/);
+});

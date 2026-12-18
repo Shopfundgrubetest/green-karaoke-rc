@@ -94,7 +94,7 @@ test("scripts load engine before app",()=>{
 test("service worker bypasses cross-origin requests and Range requests",()=>{
  assert.match(sw,/url\.origin !== self\.location\.origin\) return/);
  assert.match(sw,/request\.headers\.has\("range"\)/);
- assert.match(sw,/green-karaoke-129/);
+ assert.match(sw,/green-karaoke-130/);
 });
 test("service worker network-first returns explicit offline response",()=>{
  assert.match(sw,/await fetch\(request\)/);
@@ -128,4 +128,14 @@ test("main screen removes advanced panel and duplicate legacy controls",()=>{
 test("hidden parser nodes remain available without a lower visible lyrics panel",()=>{
  assert.match(html,/<textarea id="lyricsText"><\/textarea>/);assert.match(html,/<div id="lyricsDisplay"><\/div>/);
  assert.doesNotMatch(app,/lyricsBox\.scrollIntoView/);
+});
+
+test("pause/resume stage control handles recording and paused states",()=>{
+ assert.match(app,/if\(recorder&&recorder\.state==="paused"\)\{resumeKaraoke\(\);return;\}/);
+ assert.match(app,/if\(recorder&&recorder\.state==="recording"\)\{pauseKaraoke\(\)/);
+ assert.match(app,/stagePauseMusic/);
+});
+test("service worker cache key matches the 0.6.29 RC asset revision",()=>{
+ assert.match(sw,/green-karaoke-130/);
+ assert.match(sw,/app\.js\?v=130/);
 });

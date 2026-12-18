@@ -223,3 +223,16 @@ test("0.6.31 reports partial lyric coverage honestly after displaying the availa
  assert.match(app,/Testo parziale attendibile: le righe disponibili sono mostrate/);
  assert.match(app,/updateStageLyrics/);
 });
+
+test("0.6.31 sends only provider-specific CORS identification headers",()=>{
+ const i=app.indexOf("async function autoLoadSyncedLyrics"),j=app.indexOf("function currentMusicElement",i),fn=app.slice(i,j);
+ assert.match(fn,/name: "Karalyr"[\s\S]*?headers: \{"X-Karalyr-Client"/);
+ assert.match(fn,/name: "LRCLIB"[\s\S]*?headers: \{"X-User-Agent"/);
+ assert.match(fn,/headers: provider\.headers/);
+ assert.doesNotMatch(fn,/const headers = \{\s*"X-User-Agent"[\s\S]*?"X-Karalyr-Client"/);
+});
+test("stage lyrics prompt can start search or guide the user to the title and artist field",()=>{
+ assert.match(app,/\\$\\("stageLyrics"\\)\\?\\.addEventListener\\("click"/);
+ assert.match(app,/Prima inserisci titolo e interprete nel campo/);
+ assert.match(app,/autoLoadSyncedLyrics\\(\\);/);
+});

@@ -111,3 +111,12 @@ test("microphone requests browser noise suppression and echo cancellation", () =
   assert.match(app, /echoCancellation: true/);
   assert.match(app, /noiseSuppression: true/);
 });
+
+test("automatic lyrics search cleans karaoke channel suffixes and tries title-first queries", () => {
+  assert.match(app, /const cleaned = rawQuery/);
+  assert.match(app, /const trackHint = parts\.length > 1/);
+  assert.match(app, /const queries = \[\.\.\.new Set\(\[trackHint/);
+  assert.match(app, /academy.*italia/);
+  assert.match(app, /const titleMatch =/);
+  assert.match(app, /Testo caricato automaticamente: sincronizzazione per frase/);
+});

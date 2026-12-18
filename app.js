@@ -69,6 +69,7 @@ let selfieSegmenter = null;
 let segmentationMask = null;
 let segmentationBusy = false;
 let lastSegmentationAt = 0;
+let segmentationDisabledForSession = false;
 let personCanvas = null;
 let personContext = null;
 let backgroundSceneStart = 0;
@@ -181,14 +182,13 @@ function createYouTubePlayer(id) {
     events: {
       onReady: () => {
         ytReady = true;
-        status("karaokeStatus", "YouTube bereit. Suche automatisch nach Liedtext mit Zeitmarken …");
-        status("karaokeStatus", "YouTube bereit. Avvia la musica per caricare il testo sincronizzato sulla durata reale del brano.");
+        status("karaokeStatus", "YouTube pronto. Puoi cercare subito il testo sincronizzato, anche prima di START.");
+        if (value("lyricsSearch") || songQuery()) autoLoadSyncedLyrics();
       },
       onStateChange: event => {
         syncLyrics();
-        // LRCLIB viene interrogato solo quando il player è realmente in riproduzione:
-        // in onReady getDuration() può ancora essere 0 e scegliere una versione errata.
-        if (event.data === 1 && !lyrics.length) autoLoadSyncedLyrics();
+        // La ricerca non dipende dall'avvio della musica.
+        if (event.data === 1 && !lyrics.length && (value("lyricsSearch") || songQuery())) autoLoadSyncedLyrics();
       },
       onError: event => {
         status("karaokeStatus", "YouTube-Fehler. Bitte eine andere Karaoke-Version wählen.");
@@ -656,6 +656,7 @@ function updateStageLyrics(state=lyricRenderState(),states=window.GreenLyricsEng
  const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
  const preview=nextLyricPreview(time,currentIndex);
  if(preview){const next=document.createElement("div");next.className="stage-lyric-upcoming";next.textContent=preview.line.text||"";stage.append(next);}
+ if(!stage.childElementCount){const hint=document.createElement("div");hint.className="stage-lyric-upcoming";hint.textContent=lyrics.length?"Testo caricato · in attesa del primo timestamp":"Cerca il testo sincronizzato del brano";stage.append(hint);}
 }
 
 window.setInterval(syncLyrics, 50);
@@ -838,9 +839,8 @@ function renderCompositedFrame(now) {
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   ctx.clearRect(0,0,w,h);
   if(backgroundEnabled){
-    // Il cambio scena segue esclusivamente il clock del brano: in pausa il
-    // tempo musicale resta fermo e le scene non avanzano.
-    const elapsed = activeMusicSource !== "none" ? Math.max(0, currentMusicTime()) : 0;
+    // Le scene seguono il clock musicale: pausa e ripresa non avanzano lo sfondo.
+    const elapsed = Math.max(0, currentMusicTime());
     const next = Math.floor(elapsed/10)%tropicalScenes.length;
     if(next!==backgroundSceneIndex){backgroundSceneIndex=next;status("backgroundStatus","Scena "+(next+1)+" di "+tropicalScenes.length+" – il tramonto tropicale cambia automaticamente.");}
     // Lo sfondo viene disegnato direttamente nel canvas acquisito da MediaRecorder.
@@ -879,11 +879,20 @@ function drawKaraokeFrame(now=performance.now()) {
   // Non dipendere da requestVideoFrameCallback: Safari può sospenderlo quando
   // il video sorgente è volutamente invisibile/off-screen. Il loop RAF mantiene
   // il canvas di registrazione aggiornato anche senza anteprima visibile.
-  if(backgroundEnabled&&selfieSegmenter&&preview&&preview.readyState>=2&&!segmentationBusy&&now-lastSegmentationAt>=100){
+  if(backgroundEnabled&&selfieSegmenter&&preview&&preview.readyState>=2&&!segmentationDisabledForSession&&!segmentationBusy&&now-lastSegmentationAt>=120){
     segmentationBusy=true;lastSegmentationAt=now;
     Promise.resolve(selfieSegmenter.send({image:preview}))
-      .catch(error=>{if(!drawKaraokeFrame.segmentationWarning){status("backgroundStatus","Ritaglio soggetto non disponibile: "+error.message);drawKaraokeFrame.segmentationWarning=true;}})
+      .catch(error=>{
+        segmentationDisabledForSession=true;segmentationMask=null;
+        if(!drawKaraokeFrame.segmentationWarning){status("backgroundStatus","Ritaglio disattivato per errore del modello; fotocamera live mantenuta: "+(error.message||"errore"));drawKaraokeFrame.segmentationWarning=true;}
+      })
       .finally(()=>{segmentationBusy=false;});
+  }
+  // Safari fail-safe: un modello che smette di rispondere non deve trattenere
+  // la maschera vecchia né bloccare il compositing dei fotogrammi live.
+  if(backgroundEnabled&&segmentationBusy&&lastSegmentationAt&&now-lastSegmentationAt>1600){
+    segmentationDisabledForSession=true;segmentationBusy=false;segmentationMask=null;
+    if(!drawKaraokeFrame.segmentationWarning){status("backgroundStatus","MediaPipe non risponde: ritaglio disattivato, video live continuo.");drawKaraokeFrame.segmentationWarning=true;}
   }
   if(now-lastCanvasFrameAt >= 1000/30){
     lastCanvasFrameAt=now;
@@ -926,10 +935,12 @@ async function prepareTropicalBackground() {
       // Usa direttamente la maschera alpha nativa di MediaPipe.
       // Evita la conversione RGB->alpha che produceva trasparenze e bande sul soggetto.
       segmentationMask=results.segmentationMask||null;
+      segmentationDisabledForSession=false;
     });
   }
   if(!personCanvas){personCanvas=document.createElement("canvas");personCanvas.width=720;personCanvas.height=1280;personContext=personCanvas.getContext("2d");}
   backgroundSceneStart=performance.now();backgroundSceneIndex=0;
+  segmentationDisabledForSession=false;segmentationBusy=false;segmentationMask=null;
   status("backgroundStatus","Ritaglio persona pronto. Cinque scene tropicali animate si alternano ogni 18 secondi, anche durante la registrazione.");
 }
 $("tropicalBackground")?.addEventListener("change",async event=>{

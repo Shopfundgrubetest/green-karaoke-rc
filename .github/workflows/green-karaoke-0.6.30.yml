@@ -1,0 +1,48 @@
+name: GREEN KARAOKE 0.6.30 RC validation and preview
+on:
+  push:
+    branches:
+      - fix/0.6.30-live-video-lyrics-recording
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: green-karaoke-rc-0-6-30-pages
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax checks
+        run: |
+          node --check app.js
+          node --check lyrics-engine.js
+          node --check sw.js
+      - name: RC automated tests
+        run: node --test tests/rc-0.6.30.test.cjs
+  deploy:
+    needs: validate
+    environment:
+      name: github-pages-rc
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload 0.6.30 RC preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: green-karaoke-rc-0630-pages
+          path: .
+      - name: Deploy 0.6.30 RC preview
+        id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: green-karaoke-rc-0630-pages

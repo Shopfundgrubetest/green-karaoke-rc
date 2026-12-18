@@ -101,7 +101,7 @@ test("YouTube link resolves metadata and automatically searches timed lyrics", (
   assert.match(app, /await autoLoadSyncedLyrics\(title\)/);
   assert.match(app, /async function autoLoadSyncedLyrics\(queryOverride = ""\)/);
   assert.match(app, /parseLyricsDocument\(content\)/);
-  assert.match(app, /Non carico testi semplici o sincronizzazioni di un'altra versione/);
+  assert.match(app, /Non ho trovato un testo temporizzato affidabile/);
 });
 test("tropical scenes change every ten seconds against the music clock", () => {
   assert.match(app, /Math\.floor\(elapsed\/10\)%tropicalScenes\.length/);

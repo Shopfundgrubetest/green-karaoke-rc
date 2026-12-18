@@ -249,8 +249,12 @@ function youtubeLyricsIdentity() {
   return { title, author, search: [title, author].filter(Boolean).join(" ").trim() };
 }
 function trackSearchQuery() {
-  const typed = value("lyricsSearch") || songQuery() || ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "");
-  if (typed) return typed;
+  const manual = value("lyricsSearch") || songQuery();
+  if (manual) return manual;
+  const localName = activeMusicSource === "audio" || activeMusicSource === "video"
+    ? ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "").trim()
+    : "";
+  if (localName && !/^(keine audiodatei ausgewählt|nessuna audiodatei ausgewählt|no audio file selected)$/i.test(localName)) return localName;
   return youtubeLyricsIdentity().search;
 }
 function lyricsHasTimedContent(item) {

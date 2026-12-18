@@ -311,7 +311,7 @@ function rankTimedLyrics(items, query, duration) {
     return lyricsHasTimedContent(item) &&
       Number.isFinite(itemDuration) && itemDuration > 0 &&
       normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName) &&
-      (!(Number(duration) > 0) || Math.abs(itemDuration - Number(duration)) <= 8);
+      true; // La durata del karaoke può differire dalla versione originale: pesa nel ranking, non escludere il testo.
   }).map(item => {
     const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
     const artistTokens = normalizeTrackText(item.artistName).split(/\s+/).filter(token => token.length > 1);
@@ -409,7 +409,7 @@ async function autoLoadSyncedLyrics() {
           if (typeof payload !== "string" || !payload.trim()) continue;
           let parsedCandidate;
           try { parsedCandidate = parseLyricsDocument(payload); } catch (error) { continue; }
-          const validationDuration = targetDuration > 0 ? targetDuration : Number(item.duration);
+          const validationDuration = Number(item.duration) || targetDuration;
           const coverage = window.GreenLyricsEngine.assessCoverage(parsedCandidate.lines, validationDuration);
           if (coverage.status === "COMPLETO") {
             const quality = candidate.score + coverage.score;
@@ -465,8 +465,8 @@ async function autoLoadSyncedLyrics() {
     if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
     const durationDifference = targetDuration > 0
       ? Math.abs(Number(chosen.duration) - targetDuration) : 0;
-    if (targetDuration > 0 && durationDifference > 8) {
-      throw new Error("Il testo trovato appartiene a una versione con durata troppo diversa: non applico una sincronizzazione potenzialmente sbagliata.");
+    if (targetDuration > 0 && durationDifference > 45) {
+      throw new Error("Il testo trovato appartiene a una versione con durata troppo diversa: non applico una sincronizzazione potenzialmente sbagliata (differenza superiore a 45 secondi).");
     }
     const wordTimed = chosen.hasWordSync === true || chosen.karalyr?.has_word_timing === true;
     const payload = wordTimed && typeof chosen.lyricsfile === "string" && chosen.lyricsfile.trim()
@@ -476,7 +476,7 @@ async function autoLoadSyncedLyrics() {
       throw new Error("Il servizio ha trovato il brano ma non ha restituito tempi di sincronizzazione utilizzabili.");
     }
     const parsed = chosenParsed || parseLyricsDocument(payload);
-    const effectiveDuration = targetDuration > 0 ? targetDuration : (Number(chosen.duration) || 0);
+    const effectiveDuration = Number(chosen.duration) || targetDuration;
     const verifiedCoverage = chosenCoverage || window.GreenLyricsEngine.assessCoverage(parsed.lines, effectiveDuration);
     if (verifiedCoverage.status !== "COMPLETO") {
       throw new Error("Testo non completo: " + verifiedCoverage.status + " (" + verifiedCoverage.reason + ").");

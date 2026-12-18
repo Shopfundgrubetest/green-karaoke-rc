@@ -976,7 +976,8 @@ function stopRecorder() {
     // Non chiamare requestData() subito prima: su Safari iOS può creare una
     // doppia richiesta di flush e lasciare la finalizzazione senza un blob valido.
     activeRecorder.stop();
-    status("recordStatus", "Chiusura del video in corso… preparo il file da salvare.");
+    status("recordStatus", "Finalizzazione: preparo il video da salvare.");
+    syncTopRecordingControls();
     return true;
   } catch (error) {
     recordingFinalizing = false;
@@ -1113,6 +1114,7 @@ function startRecording() {
       sessionStream.getVideoTracks().forEach(track => track.stop());
       if (recordingStream === sessionStream) recordingStream = null;
       recordingFinalizing = false;
+      syncTopRecordingControls();
       if (recorder === sessionRecorder) {
         recorder = null;
         if ($("recordStart")) $("recordStart").disabled = false;
@@ -1131,6 +1133,7 @@ function startRecording() {
   if ($("stageRecordStop")) $("stageRecordStop").disabled = false;
   if ($("stageRecordExport")) $("stageRecordExport").disabled = true;
   status("recordStatus","Registrazione in corso: video composto e audio attivo.");
+  syncTopRecordingControls();
 }
 
 async function focusLyricsForSinging() {
@@ -1207,6 +1210,26 @@ click("stagePauseMusic",pauseKaraoke);
 click("karaokeStart",resumeKaraoke);
 click("stageStartMusic",resumeKaraoke);
 
+
+function syncTopRecordingControls(){
+ const state=recorder?.state||"inactive";
+ const start=$("recordStart"),toggle=$("recordPauseResume"),stop=$("recordStop"),save=$("recordExport");
+ const finalizing=!!recordingFinalizing,ready=!!recordingUrl&&!finalizing;
+ if(start)start.disabled=state==="recording"||state==="paused"||finalizing||isStarting||!cameraStream;
+ if(toggle){toggle.disabled=finalizing||state==="inactive";toggle.textContent=state==="paused"?"▶ RIPRENDI":"Ⅱ PAUSA";toggle.classList.toggle("is-resume",state==="paused");toggle.setAttribute("aria-label",state==="paused"?"Riprendi registrazione":"Metti in pausa la registrazione");}
+ if(stop)stop.disabled=state==="inactive"||finalizing;
+ if(save)save.disabled=!ready;
+}
+window.setInterval(syncTopRecordingControls,200);
+click("recordPauseResume",()=>{if(recorder?.state==="paused")resumeKaraoke();else if(recorder?.state==="recording")pauseKaraoke();syncTopRecordingControls();});
+click("watchPhotos",()=>{$("photoLibraryInput")?.click();});
+$("photoLibraryInput")?.addEventListener("change",event=>{
+ const file=event.target.files?.[0],host=$("photoLibraryPreview");if(!file||!host)return;
+ host.replaceChildren();const url=URL.createObjectURL(file),media=document.createElement(file.type.startsWith("video/")?"video":"img");
+ media.src=url;if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;}else media.alt="Anteprima dalla libreria Foto";
+ host.append(media);host.hidden=false;
+});
+click("advancedToggle",()=>{const details=$("advancedTools"),button=$("advancedToggle");if(!details||!button)return;details.open=!details.open;button.setAttribute("aria-expanded",String(details.open));if(details.open)details.scrollIntoView({behavior:"smooth",block:"start"});});
 async function exportRecordingToPhotos() {
   // Congela i riferimenti della take selezionata: una nuova registrazione non può
   // cambiare il file mentre il menu Condividi di iOS è aperto.

@@ -139,3 +139,11 @@ test("service worker cache key matches the 0.6.29 RC asset revision",()=>{
  assert.match(sw,/green-karaoke-130/);
  assert.match(sw,/app\.js\?v=130/);
 });
+
+test("recorded stage overlay wraps long current and upcoming phrases within the canvas width",()=>{
+ const i=app.indexOf("function drawStageLyrics"),j=app.indexOf("function renderCompositedFrame",i),fn=app.slice(i,j);
+ assert.match(fn,/const wrap=\(tokens,limit\)/);
+ assert.match(fn,/wrap\(tokens,maxWidth\)/);
+ assert.match(fn,/wrap\(window\.GreenLyricsEngine\.tokenize/);
+ assert.match(fn,/slice\(0,2\)/);
+});

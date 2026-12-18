@@ -27,7 +27,10 @@ jobs:
       - name: Upload RC preview
         uses: actions/upload-pages-artifact@v3
         with:
+          name: green-karaoke-rc-0628-pages
           path: .
       - name: Deploy RC preview
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: green-karaoke-rc-0628-pages

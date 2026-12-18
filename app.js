@@ -126,6 +126,24 @@ click("applyLyrics", () => {
   renderLyrics();
 });
 
+// Importazione reale del file: il pulsante apre il selettore e il change
+// legge il contenuto, lo inserisce nel campo visibile e aggiorna il karaoke.
+$("lyricsInput")?.addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const content = await file.text();
+    if (!content.trim()) throw new Error("Il file selezionato è vuoto.");
+    $("lyricsText").value = content;
+    $("lyricsName").textContent = file.name;
+    lyricsSourceDuration = 0;
+    renderLyrics();
+    status("karaokeStatus", "Testo importato: " + file.name + ". Controllo formato e timestamp.");
+  } catch (error) {
+    status("karaokeStatus", "Importazione non riuscita: " + (error.message || "errore di lettura."));
+  }
+});
+
 function extractYouTubeId(rawUrl) {
   try {
     const url = new URL(rawUrl);
@@ -322,11 +340,20 @@ async function autoLoadSyncedLyrics() {
   status("karaokeStatus", "Cerco il testo karaoke sincronizzato e verifico titolo, interprete e durata …");
   try {
     let targetDuration = currentMusicDuration();
-    if (activeMusicSource === "youtube" && !(targetDuration > 0)) {
-      // YouTube può esporre titolo e durata in momenti diversi: attendi fino a 12 s.
-      for (let attempt = 0; attempt < 48 && !(targetDuration > 0); attempt++) {
+    if (activeMusicSource === "youtube" && (!ytReady || !(targetDuration > 0))) {
+      // Il click può arrivare prima dell'evento onReady di YouTube.
+      // Attendi player e durata reale senza obbligare l'utente a premere un secondo pulsante.
+      for (let attempt = 0; attempt < 80 && (!ytReady || !(targetDuration > 0)); attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 250));
         targetDuration = currentMusicDuration();
+      }
+    } else if ((activeMusicSource === "audio" || activeMusicSource === "video") && !(targetDuration > 0)) {
+      const media = currentMusicElement();
+      if (media) {
+        for (let attempt = 0; attempt < 40 && !(targetDuration > 0); attempt++) {
+          await new Promise(resolve => window.setTimeout(resolve, 250));
+          targetDuration = currentMusicDuration();
+        }
       }
     }
     if (!(targetDuration > 0)) {

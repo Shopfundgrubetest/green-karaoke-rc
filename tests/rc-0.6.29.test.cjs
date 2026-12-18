@@ -18,8 +18,8 @@ test("0.6.29 keeps the 0.6.21 recording and media pipeline",()=>{
 test("the lyrics search button invokes internal timed lookup without requiring playback",()=>{
  const i=app.indexOf('click("searchLyrics"'),j=app.indexOf("function extractYouTubeId",i);
  const handler=app.slice(i,j);
- assert.match(handler,/autoLoadSyncedLyrics\\(\\)/);
- assert.doesNotMatch(handler,/google\\.com\\/search/);
+ assert.match(handler,/autoLoadSyncedLyrics\(\)/);
+ assert.doesNotMatch(handler,/google\.com\/search/);
  assert.doesNotMatch(handler,/currentMusicDuration\\(\\) > 0/);
  assert.match(app,/targetDuration > 0/);
  assert.match(app,/ytReady/);

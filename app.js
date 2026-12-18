@@ -651,21 +651,46 @@ function drawPortraitCover(ctx,source,w,h,mirror=true) {
   ctx.restore();
 }
 function drawStageLyrics(ctx,w,h) {
- const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds),states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
- if(!states.length)return;
- const fontSize=Math.round(w*0.036),lineHeight=Math.round(fontSize*1.35),maxWidth=w*.86,allRows=[];
- ctx.save();ctx.font="850 "+fontSize+"px system-ui, -apple-system, sans-serif";ctx.textBaseline="middle";ctx.textAlign="left";
- states.forEach(state=>{
-  const line=lyrics[state.lineIndex],tokens=line.words?.length?line.words:window.GreenLyricsEngine.tokenize(line.text||"").map(text=>({text}));
-  let row=[],width=0,wrapped=[];
-  tokens.forEach((word,index)=>{const tw=ctx.measureText(word.text).width;if(width+tw>maxWidth&&row.length){wrapped.push(row);row=[];width=0;}row.push({text:word.text,width:tw,color:line.words?.length?(index===state.wordIndex?"#25e889":state.wordIndex>=0&&index<state.wordIndex?"#b7d8c8":"#ffffff"):"#ffffff"});width+=tw;});
-  if(row.length)wrapped.push(row);wrapped.slice(0,2).forEach(items=>allRows.push(items));
- });
- const visible=allRows.slice(-4),boxHeight=visible.length*lineHeight+Math.round(h*.025),top=h*.95-boxHeight;
+ const time=Math.max(0,currentMusicTime()-lyricsOffsetSeconds);
+ const states=window.GreenLyricsEngine.activeStates({lines:lyrics,mode:lyricsSyncMode},time);
+ const currentIndex=states.length?states[states.length-1].lineIndex:-1;
+ const currentLine=currentIndex>=0?lyrics[currentIndex]:null;
+ const preview=nextLyricPreview(time,currentIndex);
+ if(!currentLine&&!preview)return;
+ const fontSize=Math.round(w*.036),lineHeight=Math.round(fontSize*1.32),previewSize=Math.round(fontSize*.72),previewHeight=Math.round(previewSize*1.35),maxWidth=w*.86,pad=Math.round(w*.025),gap=Math.round(fontSize*.45);
+ ctx.save();
+ function wrapTokens(tokens,font){
+  ctx.font=font;const rows=[];let row=[],width=0;
+  tokens.forEach(token=>{const item={text:token.text,width:ctx.measureText(token.text).width,color:token.color||"#ffffff"};
+   if(width+item.width>maxWidth&&row.length){rows.push(row);row=[];width=0;}
+   row.push(item);width+=item.width;
+  });
+  if(row.length)rows.push(row);
+  return rows.slice(0,2);
+ }
+ const currentTokens=currentLine?(currentLine.words?.length
+  ?currentLine.words.map((word,index)=>({text:word.text,color:index===states[states.length-1]?.wordIndex?"#25e889":states[states.length-1]?.wordIndex>=0&&index<states[states.length-1].wordIndex?"#b7d8c8":"#ffffff"}))
+  :window.GreenLyricsEngine.tokenize(currentLine.text||"").map(text=>({text}))):[];
+ const currentRows=currentLine?wrapTokens(currentTokens,"850 "+fontSize+"px system-ui, -apple-system, sans-serif"):[];
+ const nextRows=preview?wrapTokens(window.GreenLyricsEngine.tokenize(preview.line.text||"").map(text=>({text,color:"#b9f5d5"})),"700 "+previewSize+"px system-ui, -apple-system, sans-serif"):[];
+ const currentBlock=currentRows.length?currentRows.length*lineHeight:0;
+ const nextBlock=nextRows.length?nextRows.length*previewHeight:0;
+ const between=currentBlock&&nextBlock?gap:0;
+ const boxHeight=pad*2+currentBlock+between+nextBlock;
+ const top=h*.95-boxHeight;
  ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(w*.05,top,w*.9,boxHeight);
- visible.forEach((items,ri)=>{let x=w*.07;const y=top+lineHeight*(ri+.5)+Math.round(h*.012);items.forEach(item=>{ctx.fillStyle=item.color;ctx.fillText(item.text,x,y);x+=item.width;});});
- const last=states[states.length-1],preview=nextLyricPreview(time,last?last.lineIndex:-1,2.4);
- if(preview){ctx.font="700 "+Math.round(fontSize*.68)+"px system-ui, -apple-system, sans-serif";ctx.fillStyle="#f5d98a";ctx.textAlign="center";ctx.fillText(preview.line.text||"",w/2,top-Math.round(fontSize*.72),maxWidth);}
+ let y=top+pad;
+ function drawRows(rows,font,rowHeight){
+  ctx.font=font;ctx.textBaseline="middle";
+  rows.forEach(items=>{
+   const total=items.reduce((sum,item)=>sum+item.width,0)+fontSize*.18*Math.max(0,items.length-1);
+   let x=(w-total)/2;
+   items.forEach(item=>{ctx.fillStyle=item.color;ctx.textAlign="left";ctx.fillText(item.text,x,y+rowHeight/2,maxWidth);x+=item.width+fontSize*.18;});
+   y+=rowHeight;
+  });
+ }
+ if(currentRows.length)drawRows(currentRows,"850 "+fontSize+"px system-ui, -apple-system, sans-serif",lineHeight);
+ if(nextRows.length){y+=between;drawRows(nextRows,"700 "+previewSize+"px system-ui, -apple-system, sans-serif",previewHeight);}
  ctx.restore();
 }
 

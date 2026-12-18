@@ -94,7 +94,7 @@ test("scripts load engine before app",()=>{
 test("service worker bypasses cross-origin requests and Range requests",()=>{
  assert.match(sw,/url\.origin !== self\.location\.origin\) return/);
  assert.match(sw,/request\.headers\.has\("range"\)/);
- assert.match(sw,/green-karaoke-130/);
+ assert.match(sw,/green-karaoke-131/);
 });
 test("service worker network-first returns explicit offline response",()=>{
  assert.match(sw,/await fetch\(request\)/);
@@ -136,7 +136,7 @@ test("pause/resume stage control handles recording and paused states",()=>{
  assert.match(app,/stagePauseMusic/);
 });
 test("service worker cache key matches the 0.6.29 RC asset revision",()=>{
- assert.match(sw,/green-karaoke-130/);
+ assert.match(sw,/green-karaoke-131/);
  assert.match(sw,/app\.js\?v=130/);
 });
 
@@ -152,4 +152,17 @@ test("word highlight keeps the original word index across wrapped canvas rows",(
  const i=app.indexOf("function drawStageLyrics"),j=app.indexOf("function renderCompositedFrame",i),fn=app.slice(i,j);
  assert.match(fn,/tokens\.forEach\(\(token,index\)/);
  assert.match(fn,/row\.forEach\(\(\{token,width,index\}\)/);
+});
+
+test("tropical stage backdrop is drawn before camera activation",()=>{
+ assert.match(app,/function drawStagePreview\(now=performance\.now\(\)\)/);
+ assert.match(app,/backgroundEnabled=\$\("tropicalBackground"\)\?\.checked!==false/);
+ assert.match(app,/if\(\$\("tropicalStageCanvas"\)\)drawStagePreview\(\)/);
+ assert.match(app,/if\(stagePreviewFrame\)\{cancelAnimationFrame\(stagePreviewFrame\);stagePreviewFrame=null;\}/);
+});
+test("stage controls are fixed in a two-column overlay and placeholder is removed",()=>{
+ assert.doesNotMatch(html,/stage-placeholder/);
+ assert.match(css,/#karaokeStage\{position:relative/);
+ assert.match(css,/\.stage-control-bar\{position:absolute!important/);
+ assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });

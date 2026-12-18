@@ -1255,6 +1255,7 @@ function startRecording() {
   if ($("stageRecordStop")) $("stageRecordStop").disabled = false;
   if ($("stageRecordExport")) $("stageRecordExport").disabled = true;
   status("recordStatus","Registrazione in corso: video composto e audio attivo.");
+  if($("stagePauseMusic"))$("stagePauseMusic").textContent="Ⅱ PAUSA";
 }
 
 async function focusLyricsForSinging() {
@@ -1305,10 +1306,15 @@ function pauseKaraoke(){
   status("karaokeStatus","Pausa: musica e registrazione ferme sullo stesso punto.");
 }
 function resumeKaraoke(){
+  if(recorder&&recorder.state==="recording"){
+    status("karaokeStatus","Registrazione già in corso. Usa PAUSA / RIPRENDI per sospenderla.");
+    return;
+  }
   if(recorder&&recorder.state==="paused"){
     try{recorder.resume();}catch(error){status("recordStatus","Ripresa registrazione non riuscita: "+error.message);return;}
     if(!startMusic())status("karaokeStatus","Registrazione ripresa; sorgente musicale non pronta.");
     else status("karaokeStatus","Karaoke ripreso: musica, video e testo continuano insieme.");
+    const button=$("stagePauseMusic");if(button)button.textContent="Ⅱ PAUSA";
     return;
   }
   startKaraokeRecording();
@@ -1317,12 +1323,17 @@ function stopKaraoke(){
   pauseMusic();
   stopRecorder();
   status("karaokeStatus","STOP: finalizzazione del video in corso.");
+  if($("stagePauseMusic"))$("stagePauseMusic").textContent="Ⅱ PAUSA";
 }
 click("recordStop",stopKaraoke);
 click("stageRecordStop",stopKaraoke);
 click("karaokeStop",stopKaraoke);
 click("karaokePause",pauseKaraoke);
-click("stagePauseMusic",pauseKaraoke);
+click("stagePauseMusic",()=>{
+  if(recorder&&recorder.state==="paused"){resumeKaraoke();return;}
+  if(recorder&&recorder.state==="recording"){pauseKaraoke();$("stagePauseMusic").textContent="▶ RIPRENDI";return;}
+  status("karaokeStatus","Prima premi START · REGISTRA.");
+});
 click("karaokeStart",resumeKaraoke);
 click("stageStartMusic",resumeKaraoke);
 

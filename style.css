@@ -141,3 +141,21 @@ footer{padding:8px;font-size:11px}
 .stage-lyric-upcoming{color:#ffe49a!important;text-shadow:0 2px 8px #000}
 .effect-tools{display:block!important}
 .record-toolbar{position:sticky;top:56px;z-index:18;background:#102019;padding:7px;border:1px solid #294438;border-radius:14px}
+
+/* RC 0.6.28: stage-first layout on iPhone. */
+.performance{display:flex;flex-direction:column;gap:7px}
+.performance>h2{order:0}
+.performance>.compact-tools{order:1;display:grid;grid-template-columns:1fr auto;gap:5px;margin:2px 0;padding:9px}
+.performance>.compact-tools>b,.performance>.compact-tools>label,.performance>.compact-tools>input,.performance>.compact-tools>textarea,.performance>.compact-tools>#lyricsDisplay,.performance>.compact-tools>#karaokeStatus{grid-column:1/-1}
+.performance>.compact-tools textarea{min-height:58px;max-height:86px;margin:2px 0}
+.performance>.compact-tools button{margin:2px 0;min-height:40px}
+.performance>.record-toolbar{order:2;position:sticky;top:52px}
+.performance>#karaokeStage{order:3;margin:2px auto;width:100%;max-width:440px}
+.performance>.stage-actions{order:4}
+.performance>#cameraStatus,.performance>#recordStatus{order:5;margin:3px 0}
+.performance>.effect-tools{order:6}
+.performance>.small,.performance>#youtubePlayer,.performance>#openMusicLink,.performance>#recordDownload{display:none!important}
+main>section:not(.performance){padding:9px;margin:6px 0}
+main>section:not(.performance) .filebox{padding:7px;margin:5px 0}
+main>section:not(.performance) .filebox button{min-height:38px;margin:2px}
+@media(max-width:520px){.performance{padding:8px!important}.performance>.compact-tools{grid-template-columns:1fr auto}.performance>.record-toolbar button{font-size:10px}.performance>#karaokeStage{max-width:100%}}

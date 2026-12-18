@@ -268,18 +268,26 @@ function lyricsHasTimedContent(item) {
 function rankTimedLyrics(items, query, duration) {
   // La durata da sola non identifica una canzone: prima deve corrispondere il titolo.
   // La query usata qui è il titolo pulito del video, non il nome del canale YouTube.
-  const tokens = normalizeTrackText(query).split(/\s+/).filter(token => token.length > 1);
-  if (!tokens.length) return [];
+  // Le query YouTube spesso sono "Interprete - Titolo": confrontiamo anche
+  // la parte dopo il separatore, perché i cataloghi lyrics salvano solo il titolo.
+  const variants = [...new Set([
+    String(query || ""),
+    String(query || "").split(/\\s+[–—-]\\s+/).slice(-1)[0]
+  ].map(value => normalizeTrackText(value)).filter(Boolean))];
+  if (!variants.length) return [];
   return (Array.isArray(items) ? items : []).filter(item => {
     const itemDuration = Number(item?.duration);
     return lyricsHasTimedContent(item) && Number.isFinite(itemDuration) &&
       Math.abs(itemDuration - duration) <= 2 && normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName);
   }).map(item => {
-    const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
+    const titleTokens = normalizeTrackText(item.trackName).split(/\\s+/).filter(token => token.length > 1);
     const title = normalizeTrackText(item.trackName);
-    const matched = tokens.filter(token => titleTokens.includes(token)).length;
-    const titleOverlap = matched / Math.max(tokens.length, titleTokens.length);
-    const queryCoverage = matched / tokens.length;
+    const overlaps = variants.map(variant => {
+      const tokens = variant.split(/\\s+/).filter(token => token.length > 1);
+      const matched = tokens.filter(token => titleTokens.includes(token)).length;
+      return { titleOverlap: matched / Math.max(tokens.length, titleTokens.length), queryCoverage: matched / tokens.length };
+    }).sort((a,b) => (b.titleOverlap + b.queryCoverage) - (a.titleOverlap + a.queryCoverage));
+    const { titleOverlap, queryCoverage } = overlaps[0];
     const durationDifference = Math.abs(Number(item.duration) - duration);
     const wordSync = item.hasWordSync === true || item.karalyr?.has_word_timing === true;
     const score = titleOverlap * 2 + queryCoverage + (durationDifference < 0.5 ? 0.25 : 0) + (wordSync ? 0.25 : 0);

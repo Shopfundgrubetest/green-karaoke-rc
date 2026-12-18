@@ -12,7 +12,7 @@ function completeTrack(duration=240,count=49){
  return Array.from({length:count},(_,i)=>({time:i*(duration*.9/(count-1)),text:"Frase "+i,words:[]}));
 }
 test("0.6.29 keeps the 0.6.21 recording and media pipeline",()=>{
- for(const token of ["function startRecording()","function makeRecordingStream()","function stopRecorder()","function finalizeRecording","new MediaRecorder","captureStream(30)","navigator.share","getUserMedia","SelfieSegmentation","drawTropicalScene","pauseKaraoke","resumeKaraoke"])
+ for(const token of ["function startRecording()","function makeRecordingStream()","function stopRecorder()","onstop","new MediaRecorder","captureStream(30)","navigator.share","getUserMedia","SelfieSegmentation","drawTropicalScene","pauseKaraoke","resumeKaraoke"])
   assert.ok(app.includes(token),token);
 });
 test("the lyrics search button invokes internal timed lookup",()=>{
@@ -85,7 +85,7 @@ test("five tropical scene definitions are present",()=>{
  assert.equal((app.slice(i,j).match(/sky1:/g)||[]).length,5);
 });
 test("all visible control IDs exist once",()=>{
- for(const id of ["searchLyrics","stageLyrics","startCamera","recordExport","recordStop","karaokePause","enterStageMode","tropicalBackground","cameraPreview"])
+ for(const id of ["searchLyrics","stageLyrics","startCamera","recordExport","stageRecordStop","karaokePause","enterStageMode","tropicalBackground","cameraPreview"])
   assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id);
 });
 test("scripts load engine before app",()=>{

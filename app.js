@@ -419,8 +419,8 @@ async function autoLoadSyncedLyrics() {
               chosenParsed = parsedCandidate;
               chosenCoverage = coverage;
             }
-          } else if (!bestPartial || coverage.score > bestPartial.coverage.score) {
-            bestPartial = {provider:provider.name,item,parsed:parsedCandidate,coverage};
+          } else if (!bestPartial || (candidate.score + coverage.score) > bestPartial.quality) {
+            bestPartial = {provider:provider.name,item,parsed:parsedCandidate,coverage,quality:candidate.score + coverage.score,candidate};
           }
         }
         if (chosen && chosenProvider === provider.name) break;
@@ -444,11 +444,22 @@ async function autoLoadSyncedLyrics() {
       }
     }
 
+    let acceptedPartial = false;
     if (!chosen && bestPartial) {
-      throw new Error("Testo temporizzato parziale da " + bestPartial.provider + ": " +
-        bestPartial.coverage.lineCount + " righe, da " + bestPartial.coverage.first.toFixed(1) +
-        " s a " + bestPartial.coverage.last.toFixed(1) + " s su " + targetDuration.toFixed(1) +
-        " s. Nessuna fonte ha fornito copertura completa.");
+      const c = bestPartial.coverage;
+      const duration = Number(bestPartial.item.duration) || targetDuration;
+      const opening = duration > 0 ? c.first / duration : 1;
+      const span = duration > 0 ? (c.last - c.first) / duration : 0;
+      const credible = c.lineCount >= 8 && c.uniqueTimestamps >= 8 &&
+        opening <= 0.18 && span >= 0.55 && c.maxGap <= Math.max(28, duration * 0.30) &&
+        bestPartial.candidate.titleOverlap >= 0.55 && bestPartial.candidate.queryCoverage >= 0.65;
+      if (credible) {
+        chosen = {...bestPartial.item, _quality:bestPartial.quality};
+        chosenProvider = bestPartial.provider;
+        chosenParsed = bestPartial.parsed;
+        chosenCoverage = c;
+        acceptedPartial = true;
+      }
     }
     if (!chosen && plainFallback) {
       if (lookupToken !== autoSyncLookupToken || requestVideoId !== videoId) return false;
@@ -490,8 +501,10 @@ async function autoLoadSyncedLyrics() {
     const hasWords = parsed.lines.some(line => line.words?.length);
     status("karaokeStatus", "Testo completo da " + chosenProvider + ": " + parsed.lines.length +
       " righe, " + verifiedCoverage.first.toFixed(1) + "–" + verifiedCoverage.last.toFixed(1) +
-      " s su " + effectiveDuration.toFixed(1) + " s. " + (hasWords
-      ? "Sincronizzazione parola per parola." : "Sincronizzazione per frase."));
+      " s su " + effectiveDuration.toFixed(1) + " s. " + (acceptedPartial
+      ? "Testo parziale attendibile: le righe disponibili sono mostrate; alcuni segmenti potrebbero mancare."
+      : hasWords
+        ? "Sincronizzazione parola per parola." : "Sincronizzazione per frase."));
     return true;
   } catch (error) {
     if (lookupToken === autoSyncLookupToken && requestVideoId === videoId) {

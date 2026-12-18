@@ -137,7 +137,7 @@ test("pause/resume stage control handles recording and paused states",()=>{
 });
 test("service worker cache key matches the 0.6.29 RC asset revision",()=>{
  assert.match(sw,/green-karaoke-131/);
- assert.match(sw,/app\.js\?v=130/);
+ assert.match(sw,/app\.js\?v=131/);
 });
 
 test("recorded stage overlay wraps long current and upcoming phrases within the canvas width",()=>{

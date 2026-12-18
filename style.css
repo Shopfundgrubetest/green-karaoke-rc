@@ -1,0 +1,90 @@
+*{box-sizing:border-box}body{margin:0;background:#07120e;color:#f3f7f4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}header{position:sticky;top:0;display:flex;justify-content:space-between;gap:10px;padding:16px 20px;background:#102019;border-bottom:1px solid #294438}header b{color:#25cf83}header span,.small{color:#a7b9ae;font-size:.88rem}main{max-width:850px;margin:auto;padding:18px}section{background:#14231c;border:1px solid #294438;border-radius:22px;padding:20px;margin-bottom:18px}h1,h2{font-size:1.3rem;margin:0 0 14px}.filebox{display:block;border:1px dashed #4d8068;border-radius:15px;padding:15px;margin:12px 0;background:#0e1b14;font-weight:750}.filebox button{display:block;margin:10px 0 6px}.file-name{display:block;color:#a7b9ae;font-size:.9rem;overflow-wrap:anywhere}.native-file{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}button{border:0;border-radius:13px;padding:13px 18px;background:#25cf83;color:#062015;font-weight:800;margin:6px 6px 6px 0}button.secondary{background:#293d32;color:#fff}textarea{width:100%;padding:14px;border-radius:13px;background:#0b1711;border:1px solid #294438;color:#fff;font:inherit;margin:12px 0}.status{color:#25cf83;font-weight:700;overflow-wrap:anywhere}audio,video{display:block;width:100%;max-height:65vh;margin:14px 0;background:#000;border-radius:12px}.camera{aspect-ratio:9/16;max-height:380px;object-fit:cover}.lyrics{min-height:90px;padding:20px;background:#0b1711;border-radius:15px;text-align:center;white-space:pre-wrap}.lyrics .active{color:#25cf83;font-weight:900}li{margin:8px 0}footer{text-align:center;color:#a7b9ae;padding:20px}.small{font-size:.88rem}[hidden]{display:none!important}
+input[type=url],input[type=text]{width:100%;padding:14px;border-radius:13px;background:#0b1711;border:1px solid #294438;color:#fff;font:inherit;margin:8px 0}
+label{display:block;font-weight:750;margin-top:10px}
+
+.youtube-player{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#a7b9ae;overflow:hidden;text-align:center;padding:12px}.youtube-player iframe{width:100%;height:100%;border:0}.filebox a{display:inline-block;color:#25cf83;font-weight:800;margin-top:12px}
+
+.camera-source{position:relative!important;display:block!important;width:100%!important;max-width:420px!important;height:auto!important;aspect-ratio:9/16!important;object-fit:cover!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;left:auto!important;top:auto!important;margin:12px auto!important;border-radius:14px!important;background:#07120e!important}.karaoke-canvas{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:14px;background:#081a20;margin:12px auto}.background-toggle{display:flex;align-items:center;gap:10px;margin:12px 0}.background-toggle input{width:20px;height:20px;accent-color:#25cf83}
+
+/* GREEN KARAOKE: modalità palco per registrazione schermo iPhone */
+.karaoke-stage{position:relative;isolation:isolate;width:min(100%,420px);aspect-ratio:9/16;margin:14px auto;background:#07120e;overflow:hidden;border-radius:16px}
+#tropicalStageCanvas,.stage-person-layer{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tropicalStageCanvas{z-index:0}
+.youtube-stage-slot{position:absolute;z-index:1;left:0;right:0;top:22%;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.youtube-stage-slot .youtube-player{width:100%;height:100%;aspect-ratio:auto;border-radius:0;padding:0}
+.youtube-stage-slot .youtube-player iframe{display:block;width:100%;height:100%}
+.stage-person-layer{z-index:2;pointer-events:none}
+.stage-lyrics{position:absolute;z-index:3;left:5%;right:5%;bottom:5%;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.48);color:#fff;text-align:center;font-size:clamp(15px,4vw,22px);font-weight:850;text-shadow:0 2px 5px #000;min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.stage-placeholder{padding:12px;color:#fff;text-align:center;font-size:13px}
+.stage-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+body.stage-fullscreen{overflow:hidden}
+body.stage-fullscreen header,body.stage-fullscreen main>section:not(.stage-active-section),body.stage-fullscreen footer{display:none!important}
+body.stage-fullscreen main{position:fixed;inset:0;z-index:9999;max-width:none;width:100%;height:100dvh;padding:0;margin:0;background:#000}
+body.stage-fullscreen main>section.stage-active-section{position:absolute;inset:0;margin:0;padding:0;border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000}
+body.stage-fullscreen #karaokeStage{width:min(100vw,56.25dvh);height:min(100dvh,177.78vw);max-width:none;max-height:none;margin:0;border-radius:0}
+body.stage-fullscreen #cameraPreview,body.stage-fullscreen .filebox,body.stage-fullscreen #startCamera,body.stage-fullscreen #stopCamera,body.stage-fullscreen #cameraStatus,body.stage-fullscreen .stage-actions,body.stage-fullscreen .stage-actions~.small{display:none!important}
+
+.stage-start-music{position:absolute;z-index:4;top:8%;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 3px 14px rgba(0,0,0,.45)}
+
+body.stage-fullscreen .stage-actions{display:flex!important;position:fixed;top:env(safe-area-inset-top,8px);right:8px;z-index:10001;margin:0;padding:0}body.stage-fullscreen #enterStageMode{display:none!important}body.stage-fullscreen #exitStageMode{font-size:12px;padding:8px 10px;margin:0}
+
+/* 0.6.4: il palco tropicale non contiene più il player YouTube */
+.karaoke-stage .stage-placeholder{position:absolute;left:0;right:0;top:4%;z-index:1;background:transparent;color:rgba(255,255,255,.72);font-size:12px;pointer-events:none}
+
+/* 0.6.5: mostra solo la riga attiva; le righe future non anticipano il canto */
+.lyrics>div{display:none}.lyrics>div.active{display:block;color:#25cf83;font-weight:900}
+
+/* 0.6.8: controlli di apprendimento temporale accessibili su mobile */
+#syncMarkLine:disabled,#syncSave:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* 0.6.11: esportazione rapida direttamente sopra il testo sul palco */
+.stage-record-export{position:absolute;z-index:5;left:50%;bottom:calc(5% + 4.2em);transform:translateX(-50%);width:max-content;max-width:90%;font-size:12px;padding:10px 14px;box-shadow:0 3px 14px rgba(0,0,0,.5);white-space:nowrap}
+
+
+/* 0.6.13: sorgente YouTube senza riquadro visibile; palco e controlli subito sotto il link */
+.youtube-audio-source{position:fixed!important;left:-220px!important;top:0!important;width:200px!important;height:200px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;z-index:-1!important}
+.youtube-audio-source iframe{width:200px!important;height:200px!important;border:0!important}
+
+
+/* 0.6.14: comandi karaoke raccolti sul palco; pausa musica indipendente dalla registrazione */
+.stage-control-bar{position:absolute;z-index:6;top:3.5%;left:3%;right:3%;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.stage-control-button{font-size:clamp(10px,2.7vw,13px);padding:8px 9px;min-height:36px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.42)}
+.stage-record-export{position:static;transform:none;width:auto;max-width:100%;margin:0}
+.stage-start-music{display:none!important}
+#stageLyrics{bottom:5%}
+
+/* Layout compatto: le funzioni meno usate restano disponibili ma non occupano la schermata */
+.advanced-tools{margin:14px 0 22px;border:1px solid #294438;border-radius:16px;background:#101e17;padding:0 14px}
+.advanced-tools>summary{cursor:pointer;list-style:none;padding:15px 2px;color:#25cf83;font-weight:850}
+.advanced-tools>summary::-webkit-details-marker{display:none}
+.advanced-tools>summary:after{content:"＋";float:right;color:#25cf83}
+.advanced-tools[open]>summary:after{content:"−"}
+.advanced-tools section{margin:8px 0 14px;padding:14px;border-radius:14px}
+.compact-tools{margin-top:12px;padding:12px}
+.compact-tools label{margin-top:4px}
+.compact-tools button{margin-top:8px}
+
+/* Lettura anticipata: mostra la frase successiva in bianco senza anticipare il verde */
+.lyrics>div.upcoming{display:block;color:#fff;font-weight:750}
+.lyrics>div.active{display:block;color:#25cf83;font-weight:900}
+#stageLyrics{white-space:pre-line;display:block}
+
+.lyric-word{white-space:pre-wrap;color:#fff;transition:color .04s linear}.lyric-word.word-active{color:#25e889;font-weight:900;text-shadow:0 0 10px rgba(37,232,137,.55)}.lyric-word.word-done{color:#9ab8a8}.stage-lyric-line{line-height:1.3}.stage-lyric-word{white-space:pre-wrap;color:#fff}.stage-lyric-word.word-active{color:#25e889;text-shadow:0 0 10px rgba(37,232,137,.65)}.stage-lyric-word.word-done{color:#b2d5c4}.stage-lyric-upcoming{color:#fff;opacity:.9;font-size:.78em;margin-top:8px}
+
+.lyric-word.word-active{color:#25e889!important}.lyric-word.word-done{color:#9ab8a8!important}
+
+/* 0.6.22 RC: keep the live camera source rendering on iOS while the stage is fullscreen. */
+body.stage-fullscreen #cameraPreview{display:block!important;position:fixed!important;left:0!important;top:0!important;width:2px!important;height:2px!important;max-width:2px!important;max-height:2px!important;opacity:.02!important;visibility:visible!important;pointer-events:none!important;z-index:-1!important;margin:0!important;border:0!important}
+/* Cleaner mobile flow: clearer steps, tighter cards, and larger touch targets. */
+main{padding:clamp(10px,3vw,20px)}
+section{padding:clamp(14px,4vw,22px);margin-bottom:14px}
+section>h1,section>h2{letter-spacing:.01em}
+.filebox{padding:clamp(12px,3vw,17px);margin:10px 0;border-radius:14px}
+button{min-height:46px;touch-action:manipulation}
+input[type=text],input[type=url],textarea,select{min-height:46px;font-size:16px}
+.stage-help{margin:10px auto;max-width:58ch}
+.advanced-tools{margin:16px 0;border:1px solid #294438;border-radius:16px;background:#102019;padding:14px}
+.advanced-tools>summary{color:#25cf83;font-weight:850;padding:5px;cursor:pointer}
+.advanced-tools section{margin:12px 0}
+@media(max-width:520px){header{padding:12px 14px;align-items:center}header b{font-size:1rem}header span{font-size:.75rem;text-align:right}main{padding:10px}section{border-radius:16px}button{max-width:100%}.filebox button{width:100%;margin:8px 0}}

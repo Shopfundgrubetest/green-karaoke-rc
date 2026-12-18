@@ -263,21 +263,26 @@ function lyricsHasTimedContent(item) {
   return !!wordFile || !!lrc;
 }
 function rankTimedLyrics(items, query, duration) {
-  const tokens = normalizeTrackText(query).split(/\\s+/).filter(token => token.length > 1);
+  // La durata da sola non identifica una canzone: prima deve corrispondere il titolo.
+  // La query usata qui è il titolo pulito del video, non il nome del canale YouTube.
+  const tokens = normalizeTrackText(query).split(/\s+/).filter(token => token.length > 1);
+  if (!tokens.length) return [];
   return (Array.isArray(items) ? items : []).filter(item => {
     const itemDuration = Number(item?.duration);
     return lyricsHasTimedContent(item) && Number.isFinite(itemDuration) &&
       Math.abs(itemDuration - duration) <= 2 && normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName);
   }).map(item => {
+    const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
     const title = normalizeTrackText(item.trackName);
-    const artist = normalizeTrackText(item.artistName);
-    const combined = title + " " + artist;
-    const overlap = tokens.length ? tokens.filter(token => combined.includes(token)).length / tokens.length : 0;
-    const titleOverlap = tokens.length ? tokens.filter(token => title.includes(token)).length / tokens.length : 0;
+    const matched = tokens.filter(token => titleTokens.includes(token)).length;
+    const titleOverlap = matched / Math.max(tokens.length, titleTokens.length);
+    const queryCoverage = matched / tokens.length;
     const durationDifference = Math.abs(Number(item.duration) - duration);
     const wordSync = item.hasWordSync === true || item.karalyr?.has_word_timing === true;
-    return { item, score: overlap + titleOverlap * 0.8 + (durationDifference < 0.5 ? 0.5 : 0) + (wordSync ? 1.2 : 0) };
-  }).sort((a,b) => b.score - a.score);
+    const score = titleOverlap * 2 + queryCoverage + (durationDifference < 0.5 ? 0.25 : 0) + (wordSync ? 0.25 : 0);
+    return { item, score, titleOverlap, queryCoverage };
+  }).filter(candidate => candidate.titleOverlap >= 0.5 && candidate.queryCoverage >= 0.5)
+    .sort((a,b) => b.score - a.score);
 }
 async function autoLoadSyncedLyrics() {
   const identity = youtubeLyricsIdentity();
@@ -327,8 +332,8 @@ async function autoLoadSyncedLyrics() {
           continue;
         }
         const results = await response.json();
-        const ranked = rankTimedLyrics(results, searchQuery, targetDuration);
-        if (ranked.length && ranked[0].score >= 0.45) {
+        const ranked = rankTimedLyrics(results, identity.title || query, targetDuration);
+        if (ranked.length) {
           chosen = ranked[0].item;
           chosenProvider = provider.name;
           break;

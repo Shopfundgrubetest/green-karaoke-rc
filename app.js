@@ -102,14 +102,21 @@ click("searchOther", () => {
   navigate("https://www.google.com/search?q=" +
     encodeURIComponent(buildQuery("karaoke instrumental")));
 });
-click("searchLyrics", () => {
+click("searchLyrics", async () => {
   const query = value("lyricsSearch") || songQuery();
   if (!query) {
-    status("linkStatus", "Bitte zuerst Titel und Interpret eingeben.");
+    status("karaokeStatus", "Inserisci prima titolo e interprete.");
     return;
   }
-  navigate("https://www.google.com/search?q=" +
-    encodeURIComponent(query + " Liedtext lyrics"));
+  if (!(currentMusicDuration() > 0)) {
+    status("karaokeStatus", "Prima inserisci e riconosci il link musicale. La ricerca sincronizzata usa la durata reale della base.");
+    return;
+  }
+  if (autoSyncLookupInProgress) {
+    status("karaokeStatus", "Ricerca del testo già in corso …");
+    return;
+  }
+  await autoLoadSyncedLyrics();
 });
 
 function extractYouTubeId(rawUrl) {

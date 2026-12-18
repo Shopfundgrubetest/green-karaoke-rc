@@ -272,7 +272,7 @@ function rankTimedLyrics(items, query, duration) {
   // la parte dopo il separatore, perché i cataloghi lyrics salvano solo il titolo.
   const variants = [...new Set([
     String(query || ""),
-    String(query || "").split(/\\s+[–—-]\\s+/).slice(-1)[0]
+    String(query || "").split(/\s+[–—-]\s+/).slice(-1)[0]
   ].map(value => normalizeTrackText(value)).filter(Boolean))];
   if (!variants.length) return [];
   return (Array.isArray(items) ? items : []).filter(item => {
@@ -280,10 +280,10 @@ function rankTimedLyrics(items, query, duration) {
     return lyricsHasTimedContent(item) && Number.isFinite(itemDuration) &&
       Math.abs(itemDuration - duration) <= 2 && normalizeTrackText(item.trackName) && normalizeTrackText(item.artistName);
   }).map(item => {
-    const titleTokens = normalizeTrackText(item.trackName).split(/\\s+/).filter(token => token.length > 1);
+    const titleTokens = normalizeTrackText(item.trackName).split(/\s+/).filter(token => token.length > 1);
     const title = normalizeTrackText(item.trackName);
     const overlaps = variants.map(variant => {
-      const tokens = variant.split(/\\s+/).filter(token => token.length > 1);
+      const tokens = variant.split(/\s+/).filter(token => token.length > 1);
       const matched = tokens.filter(token => titleTokens.includes(token)).length;
       return { titleOverlap: matched / Math.max(tokens.length, titleTokens.length), queryCoverage: matched / tokens.length };
     }).sort((a,b) => (b.titleOverlap + b.queryCoverage) - (a.titleOverlap + a.queryCoverage));

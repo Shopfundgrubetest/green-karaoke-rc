@@ -61,8 +61,8 @@ test("top interface is present, advanced tools start closed, and German info box
   assert.match(html, /<details class="advanced-tools" id="advancedTools">/);
   assert.doesNotMatch(html, /Wichtig: Beim Start der Kamera/);
   assert.match(html, /UPDATE 0\.6\.27 RC/);
-  assert.match(html, /app\.js\?v=127/);
-  assert.match(sw, /green-karaoke-rc-127/);
+  assert.match(html, /app\.js\?v=128/);
+  assert.match(sw, /green-karaoke-rc-128/);
   assert.match(css, /\.recording-main-actions/);
 });
 

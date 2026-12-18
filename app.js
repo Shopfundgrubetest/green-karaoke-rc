@@ -3,7 +3,7 @@
 "use strict";
 
 /*
- * GREEN KARAOKE – Update 0.6.29 RC
+ * GREEN KARAOKE – Update 0.6.30 RC
  * Kamera + Mikrofon + Liedtext-Overlay + Aufnahme.
  * YouTube-Audio wird nicht direkt abgegriffen: Das Mikrofon nimmt den
  * Ton auf, der aus dem iPhone-Lautsprecher kommt.

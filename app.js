@@ -62,6 +62,8 @@ let learningSync = false;
 let learnedTimes = [];
 let autoSyncLookupInProgress = false;
 let autoSyncedTrackKey = "";
+let autoLyricsRetryRunning = false;
+let autoLyricsRetryToken = 0;
 let isStarting = false;
 let selfieSegmenter = null;
 let segmentationMask = null;
@@ -126,6 +128,26 @@ function extractYouTubeId(rawUrl) {
   return null;
 }
 
+function scheduleAutoLyricsRetry() {
+  if (autoLyricsRetryRunning || lyrics.length || !videoId) return;
+  autoLyricsRetryRunning = true;
+  const token = ++autoLyricsRetryToken;
+  (async () => {
+    const waits = [0, 1800, 3500, 6500];
+    for (let attempt = 0; attempt < waits.length; attempt++) {
+      if (token !== autoLyricsRetryToken || !videoId || lyrics.length) break;
+      if (waits[attempt]) await new Promise(resolve => window.setTimeout(resolve, waits[attempt]));
+      if (token !== autoLyricsRetryToken || !videoId || lyrics.length) break;
+      const loaded = await autoLoadSyncedLyrics();
+      if (loaded || lyrics.length) break;
+    }
+    if (token === autoLyricsRetryToken) autoLyricsRetryRunning = false;
+  })().catch(error => {
+    if (token === autoLyricsRetryToken) autoLyricsRetryRunning = false;
+    console.warn("GREEN KARAOKE lyric retry:", error);
+  });
+}
+
 function createYouTubePlayer(id) {
   if (!id || !window.YT?.Player) return;
 
@@ -146,17 +168,12 @@ function createYouTubePlayer(id) {
     events: {
       onReady: () => {
         ytReady = true;
-        status("karaokeStatus", "YouTube bereit. Suche automatisch nach Liedtext mit Zeitmarken …");
-        status("karaokeStatus", "YouTube bereit. Avvio la ricerca automatica del testo sincronizzato …");
-        // La ricerca parte appena il link è riconosciuto e il player è pronto,
-        // senza obbligare l'utente ad avviare prima la riproduzione.
-        autoLoadSyncedLyrics();
+        status("karaokeStatus", "YouTube pronto. Attendo titolo, durata e ricerca del testo sincronizzato …");
+        scheduleAutoLyricsRetry();
       },
       onStateChange: event => {
         syncLyrics();
-        // LRCLIB viene interrogato solo quando il player è realmente in riproduzione:
-        // in onReady getDuration() può ancora essere 0 e scegliere una versione errata.
-        if (event.data === 1 && !lyrics.length) autoLoadSyncedLyrics();
+        if (event.data === 1 && !lyrics.length) scheduleAutoLyricsRetry();
       },
       onError: event => {
         status("karaokeStatus", "YouTube-Fehler. Bitte eine andere Karaoke-Version wählen.");
@@ -258,7 +275,8 @@ function trackSearchQuery() {
     ? ($("audioName")?.textContent || "").replace(/\.[a-z0-9]+$/i, "").trim()
     : "";
   if (localName && !/^(keine audiodatei ausgewählt|nessuna audiodatei ausgewählt|no audio file selected)$/i.test(localName)) return localName;
-  return youtubeLyricsIdentity().search;
+  const identity = youtubeLyricsIdentity();
+  return identity.title || identity.search;
 }
 function lyricsHasTimedContent(item) {
   const wordFile = item?.hasWordSync === true && typeof item.lyricsfile === "string" && item.lyricsfile.trim();
@@ -306,8 +324,9 @@ async function autoLoadSyncedLyrics() {
   try {
     let targetDuration = currentMusicDuration();
     if (activeMusicSource === "youtube" && !(targetDuration > 0)) {
-      for (let attempt = 0; attempt < 20 && !(targetDuration > 0); attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 200));
+      // YouTube può esporre titolo e durata in momenti diversi: attendi fino a 12 s.
+      for (let attempt = 0; attempt < 48 && !(targetDuration > 0); attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 250));
         targetDuration = currentMusicDuration();
       }
     }
@@ -319,8 +338,8 @@ async function autoLoadSyncedLyrics() {
       "X-User-Agent": "GREEN-KARAOKE/0.6.24 (https://github.com/Shopfundgrubetest/green-karaoke-rc)",
       "X-Karalyr-Client": "green-karaoke/0.6.24"
     };
-    const searchQuery = [query, identity.author && !normalizeTrackText(query).includes(normalizeTrackText(identity.author)) ? identity.author : ""]
-      .filter(Boolean).join(" ").trim();
+    // L'autore YouTube è spesso il canale karaoke, non l'interprete del brano.
+    const searchQuery = query.trim();
     const providers = [
       { name: "Karalyr", base: "https://karalyr.com/api/search?q=" },
       { name: "LRCLIB", base: "https://lrclib.net/api/search?q=" }
@@ -743,6 +762,20 @@ function drawStageLyrics(ctx,w,h) {
  ctx.restore();
 }
 
+function drawCameraInset(ctx,preview,w,h) {
+  const cw=w*.9,ch=cw*9/16,x=(w-cw)/2,y=h*.2,r=Math.max(8,w*.018);
+  ctx.save();
+  ctx.shadowColor="rgba(0,0,0,.45)";
+  ctx.shadowBlur=Math.max(8,w*.018);
+  ctx.fillStyle="#07120e";
+  ctx.fillRect(x-5,y-5,cw+10,ch+10);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+cw,y,x+cw,y+ch,r);ctx.arcTo(x+cw,y+ch,x,y+ch,r);
+  ctx.arcTo(x,y+ch,x,y,r);ctx.arcTo(x,y,x+cw,y,r);ctx.closePath();ctx.clip();
+  ctx.translate(x+cw,0);ctx.scale(-1,1);
+  ctx.drawImage(preview,0,y,cw,ch);
+  ctx.restore();
+}
 function renderCompositedFrame(now) {
   const canvas=$("karaokeCanvas"),bg=$("tropicalStageCanvas"),preview=$("cameraPreview");
   if(!canvas||!preview||!cameraStream)return;
@@ -766,11 +799,9 @@ function renderCompositedFrame(now) {
       personContext.globalCompositeOperation="source-over";
       ctx.drawImage(personCanvas,0,0,w,h);
     } else {
-      // Fallback immediato: il volto resta visibile anche prima della maschera.
-      ctx.save();
-      ctx.filter="brightness(1.16) contrast(1.04)";
-      drawPortraitCover(ctx,preview,w,h,true);
-      ctx.restore();
+      // Fallback senza segmentazione: lo scenario resta visibile attorno alla camera.
+      drawCameraInset(ctx,preview,w,h);
+      status("backgroundStatus","Scenario tropicale attivo. Ritaglio automatico non disponibile: persona mostrata nel riquadro fotocamera.");
     }
   } else {
     if(bg){const bgctx=bg.getContext("2d");bgctx.clearRect(0,0,bg.width,bg.height);bgctx.fillStyle="#07120e";bgctx.fillRect(0,0,bg.width,bg.height);}
@@ -805,7 +836,12 @@ function drawKaraokeFrame(now=performance.now()) {
         const canvas=$("karaokeCanvas"),ctx=canvas?.getContext("2d");
         if(ctx&&preview&&cameraStream){
           ctx.clearRect(0,0,canvas.width,canvas.height);
-          drawPortraitCover(ctx,preview,canvas.width,canvas.height,true);
+          if(backgroundEnabled){
+            drawTropicalScene(ctx,canvas.width,canvas.height,now,backgroundSceneIndex);
+            drawCameraInset(ctx,preview,canvas.width,canvas.height);
+          } else {
+            drawPortraitCover(ctx,preview,canvas.width,canvas.height,true);
+          }
           drawStageLyrics(ctx,canvas.width,canvas.height);
         }
       } catch(fallbackError) {
@@ -888,9 +924,11 @@ async function startCamera() {
     try {
       await prepareTropicalBackground();
     } catch (backgroundError) {
-      backgroundEnabled=false;
-      if ($("tropicalBackground")) $("tropicalBackground").checked=false;
-      status("backgroundStatus","Sfondo tropicale non inizializzato: "+backgroundError.message+". La videocamera normale resta disponibile.");
+      // MediaPipe non è necessario per disegnare le scene: conserva il fondo e usa camera inset.
+      backgroundEnabled=$("tropicalBackground")?.checked!==false;
+      backgroundSceneStart=performance.now();
+      backgroundSceneIndex=0;
+      status("backgroundStatus","Scenario tropicale attivo con fallback fotocamera: "+backgroundError.message);
     }
     if (animationFrame) cancelAnimationFrame(animationFrame);
     const framePreview=$("cameraPreview");
